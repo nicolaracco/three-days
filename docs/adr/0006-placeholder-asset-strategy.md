@@ -28,7 +28,7 @@ Real art lands on Day 7 (GDD §13). Days 1–6 implement and polish systems agai
 
 ## Verification
 
-- `rg "this\\.load\\.(image|atlas|spritesheet)" src/` shows only `placeholder.png` (until Day 7) or the canonical real-art file (Day 7 onward). (Phaser's loaders are `this.load.image`, `this.load.atlas`, and `this.load.spritesheet` — pattern matches the actual API surface.)
+- Until the atlas exists, `rg "this\\.load\\." src/` returns nothing. After that, `rg "this\\.load\\.(image|atlas|spritesheet)" src/` shows only `placeholder.png` (until Day 7) or the canonical real-art file (Day 7 onward). (Phaser's loaders are `this.load.image`, `this.load.atlas`, and `this.load.spritesheet` — pattern matches the actual API surface.)
 - Frame indices are imported from `data/`, not typed as numeric literals at call sites.
 
 ## Open question — required atlas glyphs
@@ -38,3 +38,11 @@ ADR-0008 introduced a glyph-rich tile/unit rendering: HP bar, threat-type icon (
 **For any agent or developer touching the placeholder atlas:** ask the user for the canonical glyph list and frame allocations before authoring. Do not invent them. The list above is the *minimum* set; the user may extend it.
 
 This question is expected to resolve in the first spec that touches the atlas (likely an early-Day-1 or early-Day-2 spec).
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+- The placeholder atlas was never made. There is no `public/` folder, no `data/sprites.json` and no asset loading. Spec 0002 deferred it, and everything is still drawn with Phaser shapes and text.
+- Real art is therefore not a drop-in swap. The rendering code in `RunScene` will have to change from shapes to sprites. `systems/` is unaffected.
+- The open question about atlas glyphs is still open.

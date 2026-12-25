@@ -157,3 +157,9 @@ Per ADR-0008.
 ## Done means
 
 The user opens the preview URL on iPhone Safari portrait, sees a procgen apartment with two visibly different exits — a yellow stairwell with a one-line "Stairwell — descent" caption above it, and a blue fire-escape with a small Athletic-gate dot and a "Fire-escape · Athletic" caption — refreshes a few times to confirm both exits always exist, taps one to read its panel detail, walks the protagonist onto it, and reads the "You escaped via {type}" overlay. The same flow works on desktop. Day 3's *"2 reachable exits"* roadmap criterion is now closed; Day 4 (real Day-1 → Day-2 transition) can land on top of this without re-shaping the tile model or the procgen output.
+
+## As-built notes (2026-12-25)
+
+- Walkable exits: the spec asks for tests of both pathfinding and reachable tiles. Only pathfinding has one: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Trait gate: shown but not enforced here. Enforced by [spec 0013](0013-traits.md).
+- Escape overlay: replaced by the move to Day 2 in [spec 0011](0011-day-chain.md).

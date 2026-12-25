@@ -34,6 +34,14 @@ The chosen tile size lives in `data/balance.json` as a single constant (`TILE_SI
 
 ## Verification
 
-- `systems/grid.ts` exports `TilePos`, `PixelPos`, `tileToPixel`, `pixelToTile` and nothing else for coordinate work.
-- `rg "TILE_SIZE \\*" src/` returns nothing (or only `systems/grid.ts`).
+- `systems/grid.ts` exports `TilePos`, `PixelPos`, `tileToPixel` and `pixelToTile`, and no other module converts between tiles and pixels.
+- `rg "TILE_SIZE \*|\* TILE_SIZE" src/` returns only the header comment in `systems/grid.ts` and the two map-size lines in `RunScene` noted under Amendments.
 - `rg "{ x:.*, y:" src/` results have either `TilePos` or `PixelPos` annotation nearby.
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+- `TILE_SIZE` lives in `data/viewport.json`, not `data/balance.json`.
+- `systems/grid.ts` also exports `GridConfig` (tile size and map offset, passed to both conversions), `isInMapArea` and `tilesInRange`.
+- `RunScene` multiplies by `TILE_SIZE` in two places to get the map's size in pixels for camera placement. That measures a length and does not convert a position. New position math still goes through `systems/grid.ts`.

@@ -29,5 +29,12 @@ UI changes are dispatched as Phaser events; `systems/` mutate state in response.
 ## Verification
 
 - `package.json` does not list redux, zustand, mobx, signals libraries, DI containers, or third-party event libraries (mitt, eventemitter3, rxjs).
-- State types are defined in `systems/` as classes or tagged unions, not as framework primitives.
-- Cross-layer event flow uses Phaser's `EventEmitter` only. `rg "import.*EventEmitter" src/` shows imports from `phaser`, not from a third-party module.
+- State types are defined in `systems/` as plain interfaces and tagged unions, not as framework primitives.
+- Scenes call reducers directly (ADR-0012). `rg "EventEmitter|\.emit\(" src/` returns nothing. If an event bus is ever needed, it is Phaser's.
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+- The core decision stands: no state framework and no event library.
+- State is not held in classes and `systems/` does not mutate it in response to events. [ADR-0012](0012-immutable-run-state.md) describes the design that was built and replaces that part of the Decision.

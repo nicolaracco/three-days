@@ -51,3 +51,11 @@ Tile rendering, pathfinding, enemy logic, and any other game code remain in worl
 - This ADR is **retroactive**: the implementation landed in commit `2d471f0` ("fix(run-scene): camera follows protagonist for off-viewport maps") on 2026-04-28 *before* the architectural decision was written down. The rule going forward (and recorded in Claude's memory): non-trivial architectural changes get an ADR or spec drafted before implementation, not after. The user explicitly raised this; this Follow-up is the audit trail.
 - When Day-2 lands its hand-authored map, re-verify that the per-axis placement and bounds computation behave correctly for a map that is wider but not taller than the viewport (or vice versa). The current procgen happens to produce both-axis-overflowing maps most of the time, so the asymmetric cases are under-tested.
 - If a future scene grows a non-trivial UI surface (e.g. an inventory grid, a multi-line objective bar), reconsider the multi-camera alternative once the count of `setScrollFactor(0)` call sites exceeds ~15 in any one scene. The threshold is pragmatic; the goal is to keep the screen-space-vs-world-space split obvious to a reader.
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+- `deathOverlay` is now `runEndOverlay`, which covers wins and losses.
+- `RunScene` calls `setScrollFactor(0)` on 18 lines, past the threshold of about 15 set in Follow-ups for reconsidering a separate UI camera. That review has not happened.
+- Follow-ups says generated maps mostly overflow both axes. In a sample of 5,000 seeds they almost always fit vertically (0.5% did not) and about half overflowed horizontally (48%), so the asymmetric case is common.

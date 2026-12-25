@@ -160,3 +160,10 @@ All four resolved at proposal time:
 ## Done means
 
 A user opens the preview URL, takes the fire-escape on Day 1, lands on the rooftop, and is immediately under fire from two ranged aliens flanking their start position. They use the medkit, throw a flashbang to neutralize one ranger, sprint behind a melee to break LoS on the other (where possible — the rooftop is largely exposed by design), and survive 8 turns. They take the stairwell on a different run, see one ranged alien in the lobby's central pillar room, kill it before approaching the commander, and finish the run. Every shot draws a red line shooter-to-player. The §12.3 visual-coherence gap from spec 0011 is closed, and the Vigilant trait's LoS dependency is unblocked for spec 0013+.
+
+## As-built notes (2026-12-25)
+
+- Lobby enemies: the spec counts 2 melee, 1 ranged and 1 commander. The map has 1 melee, 1 ranged and the commander, which is itself a melee alien.
+- After firing, a ranged alien uses its last AP to step to another tile, preferring one with line of sight. No spec describes this: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
+- Boxed-in fallback: the unit test accepts either moving or staying put, so it does not prove the fallback: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Every ranged attack hitting was superseded by [spec 0014](0014-cover-and-hit-chance.md). The melee-only protagonist was superseded by [spec 0015](0015-player-ranged-weapons.md).

@@ -39,12 +39,21 @@ Layer rules:
 
 - Positive: `systems/` can be tested with `bun test` and no DOM.
 - Positive: Swapping a Phaser version, or even Phaser itself, is bounded to `scenes/` + `ui/`.
-- Positive: Quality-reviewer (and `quality-reviewer` agent) has a clear set of grep targets for layer violations.
+- Positive: `/code-review` has a clear set of grep targets for layer violations.
 - Negative: A small amount of ceremony when a system needs to surface state to UI (event dispatch instead of direct call).
 
 ## Verification
 
 - `systems/` imports Phaser only when truly necessary; each Phaser import in `systems/` carries a comment explaining why.
-- `ui/` does not mutate `RunState` directly; it dispatches events.
-- `data/*.json` is imported with `as const` or read via a typed loader; nothing writes to imported data objects.
+- UI code does not compute game rules; it calls reducers (ADR-0012).
+- `data/*.json` is imported directly or read via a typed loader; nothing writes to imported data objects.
 - File names match the layer (`systems/foo.ts` next to `systems/foo.test.ts`).
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+- `procgen/` and `ui/` are empty. Generation lives in `systems/procgen.ts` and `systems/chunk.ts`, where spec 0005 put it. The HUD, inspection panel and overlays live in `RunScene`. Whether to move the code or drop the folders is undecided: [ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md).
+- The scenes are Boot, Traits and Run. There is no Menu or GameOver scene; the run-end screen is an overlay in `RunScene`.
+- UI calls reducers directly instead of dispatching events. See [ADR-0012](0012-immutable-run-state.md).
+- Scenes not owning game logic is still the rule. The stun countdown breaks it: [ticket 05](../../.scratch/as-built-audit/issues/05-stun-rule-in-scene.md).

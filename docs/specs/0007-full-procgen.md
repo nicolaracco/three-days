@@ -150,3 +150,12 @@ _(empty — all six questions resolved 2026-04-27, defaults accepted: 3–4 chun
 ## Done means
 
 A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portrait and sees a multi-room map (3–4 chunks, ~10–14 tiles each axis, variable shape per refresh) centered in the viewport. Walls actually look like walls (not just edge borders). The alien spawns in one of the rooms in a position that feels deliberate, not arbitrary. Refreshing 10 times produces 3+ visibly distinct layouts. Movement, combat, end-turn, death overlay all still work as in spec 0004. `bun test` passes 130+ tests; `placeEnemiesOnMap` is gone (replaced by spawn slots). Spec 0008 (exits + Day chain) lands on a real apartment-shaped foundation.
+
+## As-built notes (2026-12-25)
+
+- Map size: the spec expects about 10 to 14 tiles on each axis. In 5,000 seeds, widths ran from 5 to 26 and heights from 5 to 20.
+- Retry test: the spec asks for a unit test of the retry path. There is none: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Overlap test: it stops at the first seed that stitches successfully, so it checks a single layout: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Chunk count: 3 or 4 chunks, as specified here. The GDD still says 5 to 7: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
+- Naming: the `corner-room` chunk shipped as `alcove-se`.
+- Centring: superseded for large maps by [spec 0017](0017-following-camera.md).

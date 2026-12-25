@@ -192,3 +192,10 @@ All four resolved at proposal time:
 ## Done means
 
 A user opens the preview URL on iPhone Safari portrait. They play a Day-1 procgen map, find a stairwell, walk to it, see the screen transition to a small handcrafted lobby with melee aliens and a visibly tougher commander (longer HP bar). They take damage, use a medkit they picked up earlier, drop the commander, read `"You survived · Day 2 · Lobby · Turn N"` on the run-end overlay, and refresh. They play another run, take the fire-escape this time, land on a rooftop map, hold for 8 turns, and read `"You survived · Day 2 · Rooftop · Turn 8"`. Day-1 death and Day-2 death paths both report the right summary. The §13 Day-4 criterion ("Both Day 2 maps authored. Day 1 → Day 2 transition works. Run-end screen shows the right summary") reads green.
+
+## As-built notes (2026-12-25)
+
+- Rooftop win: the spec says both "turn >= 8" and "end turn 8 cycles". The code follows the second, so the win comes after eight full turns and the overlay reads "Turn 9", not "Turn 8".
+- Input lock: the spec locks all input at run end. After a win, taps on the map can still select, stage and move: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md).
+- Inventory on Day 2: the spec says it can be read from the item buttons. A lone button shows no count, and the medkit button is hidden at full HP: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Lobby enemies: changed by [spec 0012](0012-ranged-enemies-los.md).

@@ -96,7 +96,7 @@ Workers Builds stays as the preview target. The Day 7 ship target (GDD §13 Day 
 - A push to a feature branch produces a preview URL within ~60s of the push.
 - The preview URL serves the latest `dist/` over HTTPS.
 - Forcing a `bun test` failure on a branch causes the build to fail; no preview URL is published for the broken commit.
-- The implementer agent's task report includes the preview URL for any UI-touching change.
+- The pull request for any UI-touching change includes the preview URL.
 
 ## Setup steps (Day 1)
 

@@ -174,3 +174,12 @@ _(empty — all five questions resolved 2026-04-26, defaults accepted: tile size
 ## Done means
 
 A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portrait and sees a small grid with the protagonist on the start tile, every reachable tile within 4 AP highlighted with its cost label, and a bottom panel showing "Protagonist · 4/4 AP · (col, row)". They tap a tile two squares away — halo appears, Confirm button appears in the panel — they tap Confirm, the protagonist moves there, AP drops to 2, and reachable tiles re-project from the new position. They exhaust AP, tap End Turn, AP refills, the turn counter increments. Rotating the device to landscape pauses the game with an overlay. `bun run typecheck`, `bun run lint`, `bun test`, `bun run build` all succeed locally and on Workers Builds. The repo now has a real `RunState`, `systems/grid.ts`, `systems/movement.ts`, and a `RunScene` — substrate that spec 0003 (one enemy pathfinds) can plug into without architectural surprises.
+
+## As-built notes (2026-12-25)
+
+- Orientation: the spec says the rotate overlay only fires on touch devices. The code has no touch check, so a landscape desktop browser is locked: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
+- Cost and movement: the spec uses straight-line distance and an instant move. Superseded by [spec 0016](0016-path-based-movement.md) (commit `278b76d`).
+- Events: the spec promises Phaser events for its state changes. The code has none; the scene calls the rule functions directly and replaces its state.
+- Cancel: the spec says a tap outside the map cancels a staged move. The code ignores that tap and keeps the stage: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- End Turn: the spec asks for a hit area of at least 44 by 44. The area is large enough but shifted right by 22 px, so the left edge of the button does not respond: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
+- Panel: the protagonist position line was replaced by the inventory line in [spec 0010](0010-items.md).

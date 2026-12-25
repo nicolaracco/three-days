@@ -196,3 +196,13 @@ _(empty — all six questions resolved 2026-04-26, defaults accepted: "You died 
 ## Done means
 
 A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portrait. Sees the protagonist + alien + HP bars on each. Walks adjacent to the alien (one or two turns). Taps the alien — panel shows kind/AP/HP/position + Attack (2 AP) button. Taps Attack → Confirm Attack → alien flashes white, HP bar shrinks. After three commits the alien despawns. End turn while adjacent (after the alien respawn… wait, no, it's despawned now). User restarts via page refresh. New alien. Walks adjacent again, ends turn. Alien attacks; protagonist tints red; HUD HP drops to 5. Continues. Eventually protagonist dies; "You died · Turn N · Killed by: Melee alien" overlay appears; input locked. `bun test` passes the new `combat.test.ts` plus extensions to `enemy.test.ts`, `run-state.test.ts`, `turn.test.ts`. Combat is real; spec 0005 (combat feel polish — qualitative hit-chance tells UI, audio events wired to real SFX, hit/hurt cue split if needed) becomes the next move.
+
+## As-built notes (2026-12-25)
+
+- Events: the spec promises Phaser events for its state changes. The code has none; the scene calls the rule functions directly and replaces its state.
+- Hit flash: the spec asks for a 200 ms white flash on an enemy that is hit. The colour is reset in the same call, so the flash is never drawn, and a killed enemy disappears at once: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
+- Death text: the spec names the killer ("Killed by: Melee alien"). [spec 0011](0011-day-chain.md) replaced that text and dropped the killer: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
+- Dead protagonist: the spec says advancing the turn does nothing once the protagonist is dead. The rule function has no such guard; the scene stops the turn instead.
+- Buttons: the spec asks for hit areas of at least 44 by 44. The main action button is 132 by 36: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
+- Confirm Attack: the spec asks for yellow text. The text is white.
+- Hits: attacks can now miss. See [spec 0014](0014-cover-and-hit-chance.md).

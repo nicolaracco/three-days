@@ -77,3 +77,21 @@ Mechanisms:
 - Edit GDD §4 ("Platform") and §12.2 (information design) to reflect this ADR. Out of scope for this ADR; tracked separately.
 - §12.2's contract is reworded as: *every game-relevant fact is either always-visible on the map (glyphed onto a tile or unit) or always-visible in the inspection panel for the current selection.* Hover and "tap-to-reveal" are both rejected.
 - The placeholder atlas spec (ADR-0006) needs frame-index allocations for the new glyph set (HP bar, threat icons, exit type icons, gate icons, item icons, cover markers). A small spec under `docs/specs/` should capture the atlas layout once Day 1 begins.
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+Built differently, by decision or deferral:
+
+- There is no `data/sprites.json`; glyphs are drawn as shapes and text (ADR-0006). Exit types differ by colour and caption, not by icon.
+- Tapping an enemy only selects it; a panel button stages the attack. For moves, the first tap stages, as written above.
+- `Phaser.Scale` has no `min` or `max`.
+- There is no audio, so the user-gesture audio unlock does not exist yet. It is required when audio lands.
+
+Still the decision, but broken by the code:
+
+- Desktop landscape shows the "Rotate to portrait" overlay and locks input: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
+- Some hit areas are smaller than 44 × 44: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
+- Targeting does not show every option with its cost and hit chance: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Some text is below 14 px, including the HUD, trait descriptions and tile labels: also ticket 07.

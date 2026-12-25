@@ -169,3 +169,9 @@ _(empty — all five questions resolved 2026-04-27, defaults accepted: mulberry3
 ## Done means
 
 `bun test` passes a new `rng.test.ts`, `chunk.test.ts`, and `procgen.test.ts` (15+ new tests across them). The repo has four chunk JSON files. `generateMap(createRng(seed))` produces a valid 5×10 map with deterministic output for any given seed and connected floor space — verifiable by any developer in the REPL or test runner. The live game on the production URL is unchanged (same combat skeleton experience as spec 0004 — confirmed via the no-regression smoke test). Spec 0006's task list now reads roughly: "expand chunks to 8, support variable sizes + multi-chunk stitching + multiple exits, replace `loadDay1Map` in `createRunState`, refactor any tests that depend on map shape, restore enemy spawn via spawn slots."
+
+## As-built notes (2026-12-25)
+
+- Layouts: the spec gives `entrance-room-b` an interior pillar. Commit `92690f7` ([spec 0007](0007-full-procgen.md)) removed all interior walls, so every 5 by 5 chunk is an open room.
+- Chunk kind `back`, fixed door positions and map size were superseded by [spec 0007](0007-full-procgen.md).
+- Location: this code lives beside the other rules, while ADR-0004 names a separate procgen layer: [ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md).

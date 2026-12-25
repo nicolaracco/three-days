@@ -196,3 +196,16 @@ All three resolved at proposal time:
 ## Done means
 
 A user opens the preview URL, lands on the new `TraitsScene` after pressing Start, sees five trait cards with full descriptions visible without hover, taps two of them (the picker enforces the 2-cap and only enables Start when 2 are selected), and starts a Day-1 procgen run. The chosen traits show in the panel on Day 2; Athletic-only runs reach the rooftop, no-Athletic runs don't; Hypochondriac runs feel the AP penalty exactly once per map; Vigilant runs see the rooftop's threat zones literally tinted red; Resourceful runs start with a flashbang and an extra medkit at start. Marksman remains a roleplay choice that pays off in the next spec. The §13 Day-5 milestone "5 traits implemented · 2-trait character generation works" reads green except for Marksman's runtime effects, explicitly deferred.
+
+## As-built notes (2026-12-25)
+
+- Status: implemented in commit `15852bd`. No manual play-test is recorded for any **[manual]** criterion, so this stays In progress.
+- Missing unit test: no extra medkit appears without Resourceful: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Gated exit: the spec says a protagonist without Athletic cannot stage a move onto it. A tap within range stages it and shows Confirm Move, which then does nothing: [ticket 06](../../.scratch/as-built-audit/issues/06-gated-exit-can-be-staged.md).
+- Menu: the spec describes a `MenuScene` step. It had already been removed in commit `9b02f79`. See [spec 0018](0018-run-flow-and-panel-actions.md).
+- Medkit with Vigilant: the spec keeps the button visible. It has been hidden since commit `f3274a0`.
+- Vigilant overlay: the spec updates it when ranged aliens move. It is redrawn only when the enemy turn ends, so it is out of date during that turn: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Resourceful medkit: the spec has it picked up on the first move. Pickup happens only where a move ends, so the protagonist must leave the start tile and come back.
+- Cards: 332 by 64 px with 14 px names, not about 340 by 84 with 16 px.
+- Marksman stub: superseded by [spec 0015](0015-player-ranged-weapons.md), along with its two criteria.
+- GDD: the spec cites GDD 6.2 for Vigilant and Marksman. That section listed Ex-military and Hardened until version 0.4 (2026-12-25).

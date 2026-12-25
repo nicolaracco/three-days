@@ -167,3 +167,12 @@ All three resolved at proposal time:
 ## Done means
 
 A user opens the preview URL on iPhone Safari portrait, picks two traits, takes the stairwell, lands in the lobby, and sees low stripes flanking the central pillars — the cover positions. They duck behind one and the central ranger fires, sometimes drawing a MISS floater. They feel the difference between standing behind cover (more turns to plan) and standing in the open (every shot lands). On the rooftop, no stripes appear and pressure stays high. The §13 Day-6 cover/hit-chance contract from §7.1 is closed except for the player-side hit-chance UI, which lands with player ranged weapons.
+
+## As-built notes (2026-12-25)
+
+- Status: implemented in commit `5b7af49`. No manual play-test is recorded for any **[manual]** criterion, so this stays In progress.
+- Missing unit tests: lobby cover count, rooftop cover count, and cover collected from chunks. The data does meet the first two: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Weak unit test: the miss case checks its results only if the attack happens to miss, and does not check that no kill is reported or that the random state advances: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Random rolls: the spec continues one random stream from the run seed. Combat restarts from the same seed as map generation and repeats its numbers: [ticket 02](../../.scratch/as-built-audit/issues/02-combat-rng-replays-procgen.md).
+- Standing on a cover tile gives no protection. Cover counts only between attacker and target.
+- Hit chance for the player was deferred here and added by [spec 0015](0015-player-ranged-weapons.md).

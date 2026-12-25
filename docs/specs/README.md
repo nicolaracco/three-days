@@ -1,41 +1,42 @@
 # Specs
 
-Specs translate a roadmap item (GDD §13) into a contract a reviewer can use to decide whether the implementation is done. They are the mechanism by which "scope creep" or "quality-bar drift" become explicit decisions instead of accidents.
+A spec says what one feature must do, in enough detail to judge whether the work is finished. File format, numbering and status values are defined in [`../agents/issue-tracker.md`](../agents/issue-tracker.md).
 
-## Authoring discipline
+## Rules
 
-- Specs are written **just-in-time**, not all at once. Stay one or two specs ahead of implementation. The roadmap moves; specs written far in advance go stale.
-- One spec per shippable feature. If the spec covers more than one feature, split it.
-- A spec exists when work starts on its feature, not before.
-- A spec stops being authoritative when its status is `Done`. After that, the code is the source of truth and the spec is a historical artifact.
+- **Just in time.** Write a spec when work on its feature is about to start, one or two ahead at most.
+- **One per feature.** Split a spec that covers more than one.
+- **A `Done` spec is a historical record.** From then on the code says what the game does. Where the two differ, the spec carries dated as-built notes.
+- **`Done` needs evidence.** A spec with unverified manual criteria stays `In progress`.
 
 ## Workflow
 
-1. The `spec-author` agent (`.claude/agents/spec-author.md`) drafts a spec from a GDD §13 day item.
-2. The user approves the spec (status → `Approved`).
-3. The `implementer` agent (`.claude/agents/implementer.md`) takes an approved spec and writes code, **only** what the spec describes.
-4. The `quality-reviewer` agent verifies the diff against the spec's acceptance criteria and the GDD §12 quality bar.
-
-## Numbering
-
-Specs are numbered in the order they're authored, not in the order of the roadmap: `0001-…`, `0002-…`. The `Roadmap day` field in the spec frontmatter records which §13 day item it serves.
+1. `/grill-with-docs` settles the idea and records terms in `GLOSSARY.md` and decisions in `docs/adr/`.
+2. `/to-spec` writes the spec here. The user approves it.
+3. For work spanning several sessions, `/to-tickets` splits it into tickets under `.scratch/`.
+4. `/implement` builds the spec, or each ticket. It runs `/tdd` while coding and `/code-review` at the end.
 
 ## Index
 
-| #    | Title                                                                              | Status | Roadmap day |
-|------|------------------------------------------------------------------------------------|--------|-------------|
-| 0001 | [Project scaffold and Cloudflare preview pipeline](0001-project-scaffold-and-preview.md) | Done     | §13 Day 1   |
-| 0002 | [Click-to-move with AP on a static map](0002-click-to-move-with-ap.md)                  | Done     | §13 Day 1   |
-| 0003 | [One enemy pathfinds](0003-one-enemy-pathfinds.md)                                      | Done     | §13 Day 1   |
-| 0004 | [Combat skeleton (melee, HP, damage, death)](0004-combat-skeleton.md)                   | Done     | §13 Day 2   |
-| 0005 | [Procgen foundation (chunks + RNG + stitcher + validator)](0005-procgen-foundation.md)  | Done     | §13 Day 3   |
-| 0006 | [Live procgen integration](0006-live-procgen-integration.md)                            | Done     | §13 Day 3   |
-| 0007 | [Full procgen (connectors, multi-chunk, spawn slots)](0007-full-procgen.md)             | Done     | §13 Day 3   |
-| 0008 | [Build version tag](0008-build-version-tag.md)                                          | Done     | N/A — dev ergonomics |
-| 0009 | [Exits — `ExitTile`, two-exit guarantee, escape stub](0009-exits.md)                    | Done     | §13 Day 3 |
-| 0010 | [Items — medkit and flashbang](0010-items.md)                                           | Done     | §13 Day 3 |
-| 0011 | [Day chain — Day-2 maps, transition, objectives, run-end](0011-day-chain.md)            | Done     | §13 Day 4 |
-| 0012 | [Ranged enemies + line-of-sight](0012-ranged-enemies-los.md)                            | Done     | §13 Day 4 |
-| 0013 | [Traits — character generation, pre-run picker, 4-of-5 wired](0013-traits.md)           | In progress | §13 Day 5 |
-| 0014 | [Cover system + qualitative hit chance](0014-cover-and-hit-chance.md)                   | In progress | §13 Day 6 |
-| 0015 | [Player ranged weapons (pistol) + projected hit-chance UI](0015-player-ranged-weapons.md) | In progress | §13 Day 6 |
+| # | Spec | Status |
+| --- | --- | --- |
+| 0001 | [Project scaffold and Cloudflare preview pipeline](0001-project-scaffold-and-preview.md) | Done |
+| 0002 | [Click-to-move with AP on a static map](0002-click-to-move-with-ap.md) | Done |
+| 0003 | [One enemy pathfinds](0003-one-enemy-pathfinds.md) | Done |
+| 0004 | [Combat skeleton (melee, HP, damage, death)](0004-combat-skeleton.md) | Done |
+| 0005 | [Procgen foundation: chunks, RNG, stitcher, validator](0005-procgen-foundation.md) | Done |
+| 0006 | [Live procgen integration (2-chunk maps in `createRunState`)](0006-live-procgen-integration.md) | Done |
+| 0007 | [Full procgen: connectors, multi-chunk, spawn slots, larger maps](0007-full-procgen.md) | Done |
+| 0008 | [Build version tag](0008-build-version-tag.md) | Done |
+| 0009 | [Exits: `ExitTile`, two-exit guarantee, escape stub](0009-exits.md) | Done |
+| 0010 | [Items: medkit and flashbang](0010-items.md) | Done |
+| 0011 | [Day chain: Day-2 handcrafted maps, transition, objectives, run-end summary](0011-day-chain.md) | Done |
+| 0012 | [Ranged enemies + line-of-sight](0012-ranged-enemies-los.md) | Done |
+| 0013 | [Traits: character generation, pre-run picker, 4-of-5 wired](0013-traits.md) | In progress |
+| 0014 | [Cover system + qualitative hit chance](0014-cover-and-hit-chance.md) | In progress |
+| 0015 | [Player ranged weapons (pistol) + projected hit-chance UI](0015-player-ranged-weapons.md) | In progress |
+| 0016 | [Path-based movement](0016-path-based-movement.md) | In progress |
+| 0017 | [Following camera](0017-following-camera.md) | In progress |
+| 0018 | [Run flow and panel actions](0018-run-flow-and-panel-actions.md) | In progress |
+
+Specs 0016 to 0018 were reconstructed from code on 2026-12-25 to cover behaviour that had none.

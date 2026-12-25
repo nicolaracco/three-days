@@ -33,7 +33,7 @@ The toolchain is consolidated under Bun (ADR-0001), so the test runner choice th
 
 ### Red-green-verify loop
 
-Every implementation step follows this loop. The implementer agent enforces it.
+Every implementation step follows this loop. `/implement` drives it through `/tdd`.
 
 1. **Red.** Write a failing test that captures one acceptance criterion from the spec. The test must fail for the *right reason* (the behavior is missing), not for setup noise.
 2. **Green.** Write the minimum code to pass the test. No surrounding cleanup, no speculative abstractions.
@@ -78,7 +78,7 @@ Coverage targets are not a quality gate. A 100%-covered implementation that does
 - Positive: The §12 manual play-test list becomes a real document; it's no longer a vibe check.
 - Positive: The iPhone test (ADR-0010) becomes the verify step's natural home — testing on the phone is part of every change, not a Day-7 surprise.
 - Negative: Bun's test runner ecosystem is younger than Vitest's. Some snapshot or DOM tooling may need workarounds. For pure-logic `systems/` tests this is a non-issue; the surface area where it could bite is `scenes/` and `ui/`, which we test sparingly anyway.
-- Negative: Manual play-test discipline depends on the developer actually doing it. The implementer agent reports each verify step explicitly, which makes skipping it visible.
+- Negative: Manual play-test discipline depends on the developer actually doing it. A spec stays `In progress` until its manual criteria are recorded as checked, which makes skipping them visible.
 
 ## Verification
 
@@ -86,5 +86,12 @@ Coverage targets are not a quality gate. A 100%-covered implementation that does
 - `package.json` `scripts.test` is `bun test`.
 - Test files match `*.test.ts` and import from `"bun:test"`, not from `"vitest"` or `"@jest/globals"`.
 - A failing `bun test` on a feature branch blocks the Cloudflare Workers Builds deploy step (per ADR-0010's build command).
-- Each spec in `docs/specs/` has a `Test plan` block that splits unit-testable criteria from manual play-test criteria, and that explicitly lists iPhone-portrait scenarios for any UI-touching feature.
-- The implementer agent's report after each task lists the red, green, and verify steps with file:line evidence.
+- Each spec in `docs/specs/` has a `Test plan` (0001 to 0015) or `Testing Decisions` (later specs) section that splits unit-testable criteria from manual play-test criteria, and that explicitly lists iPhone-portrait scenarios for any UI-touching feature.
+- `/code-review` runs before merge, and its Spec axis checks the diff against the spec's criteria.
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+- The `procgen/` row applies to `systems/procgen.ts` and `systems/chunk.ts`. The `ui/` row has nothing to apply to, since UI code lives in `RunScene` (ADR-0004).
+- UI does not dispatch events (ADR-0012), so there are no event-emission tests. No scene has automated tests.

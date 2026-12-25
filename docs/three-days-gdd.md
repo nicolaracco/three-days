@@ -1,6 +1,6 @@
 # Three Days — Game Design Document
 
-**Version:** 0.3 (Mobile + Pipeline Revision)
+**Version:** 0.4 (Traits as shipped)
 **Status:** Concept lock
 **Build budget:** 7 focused days, extendable to 10 if quality requires
 **Platform:** Web browser — desktop landscape **and** iPhone Safari portrait. See ADR-0008.
@@ -121,19 +121,19 @@ A "New Run" button starts a fresh seed and a fresh protagonist.
 At the start of each run, the protagonist is generated from:
 - A name from a name list (~30 names)
 - A pre-invasion profession from a list of 6 (broker, teacher, mechanic, nurse, programmer, retiree)
-- Two traits drawn from the trait pool
+- Two traits the player picks from the trait pool before the run (spec 0013)
 
 ### 6.2 Trait pool
 
 | Trait | Effect |
 |---|---|
-| Athletic | +1 movement AP per turn. Required to use `fire-escape` exits. |
+| Athletic | +1 AP on the first turn of each map. Required to use `fire-escape` exits. |
 | Hypochondriac | Starts with 2 medkits instead of 1. Loses 1 AP on the first turn after taking damage in each map. |
-| Ex-military | +1 to hit on the first shot of each enemy encounter. Starts with a pistol (6 rounds) instead of an improvised melee weapon. |
-| Hardened | +2 max HP. -1 max AP per turn (3 instead of 4). Survivability-versus-tempo tradeoff. |
-| Resourceful | Starts with 1 flashbang and 1 extra ammo magazine. The starting room contains 1 additional consumable. |
+| Vigilant | Sees every tile in a ranged alien's line of sight. Cannot use medkits. |
+| Marksman | Pistol shots cost 1 less AP. |
+| Resourceful | Starts with 1 flashbang and 1 extra ammo magazine. The start tile of each map holds 1 additional medkit. |
 
-Five traits with two per character produces ten combinations, all meaningfully distinct. The pool is intentionally narrow to keep balance achievable.
+Five traits with two per character produces ten combinations, all meaningfully distinct. The pool is intentionally narrow to keep balance achievable. Vigilant and Marksman replaced the original Ex-military and Hardened in specs 0013 and 0015; the reason was not recorded.
 
 **Each trait must clearly affect at least one moment-to-moment decision.** Traits whose effects only matter in edge cases are cut.
 
@@ -158,10 +158,10 @@ Five traits with two per character produces ten combinations, all meaningfully d
 | Action economy | AP pool per turn (default 4 protagonist, 3 enemies) |
 | Action costs | Move 1 AP/tile, attack 2 AP, reload 2 AP, use item 1 AP |
 | Cover | Two states: `full` and `none`. No half cover. |
-| Hit feedback | Qualitative: `unlikely`, `risky`, `probable`, `certain`. Always shown on hover before commit. |
+| Hit feedback | Qualitative: `unlikely`, `risky`, `probable`, `certain`. Always shown before commit, without hover (ADR-0008). |
 | Enemy types | 2: melee alien, ranged alien |
 | Player weapons | 3: improvised melee, pistol (limited ammo), shotgun (very limited ammo, rare drop) |
-| Items | 2: medkit (heal), flashbang (disable enemies for 1 turn) |
+| Items | 2: medkit (heal), flashbang (stun adjacent enemies for 1 turn) |
 
 ### 7.2 Combat feel — non-negotiable
 
@@ -274,7 +274,7 @@ Asset generation and integration is allocated across Day 6 (audio + UI) and Day 
 | Runtime / package manager / test runner | Bun (≥ 1.2). No Node, no pnpm. See ADR-0001. |
 | Engine | Phaser 3 |
 | Browser bundler / dev server | Vite, run via `bunx --bun vite` |
-| State | Plain TypeScript classes; no Redux, no signals |
+| State | Immutable plain objects advanced by pure functions; no Redux, no signals (ADR-0012) |
 | Persistence | LocalStorage for run history only; no mid-run save |
 | Hosting (preview) | Cloudflare Workers + Static Assets via Workers Builds — see ADR-0010 |
 | Hosting (ship) | itch.io static hosting (Day 7) |
@@ -285,7 +285,7 @@ Asset generation and integration is allocated across Day 6 (audio + UI) and Day 
 ```
 src/
 ├── main.ts              entry point, Phaser game config
-├── scenes/              Phaser scenes (Boot, Menu, Run, GameOver)
+├── scenes/              Phaser scenes (Boot, Traits, Run)
 ├── systems/             combat, AP, line-of-sight, exit detection, feedback
 ├── procgen/             chunk loader, stitching, enemy placement, validation
 ├── data/                JSON: traits, weapons, chunks, balance, names
@@ -314,7 +314,7 @@ This section defines what "quality" concretely means. Every claim is testable. I
 
 - **Hits and misses are unambiguous within 250 ms.** Every player attack produces a visible impact (hit flash on target, miss spark on tile) and an audio cue. Silent feedback is a bug.
 - **Damage taken is unmistakable.** Taking damage produces a screen-edge flash, a hurt sprite frame, and a distinct SFX. The player never wonders "did I just take damage?"
-- **AP cost is visible before commit.** Hovering an action shows its AP cost and projected hit chance. No hidden costs.
+- **AP cost is visible before commit.** Every available action shows its AP cost and projected hit chance. No hidden costs.
 - **Enemy turns complete in under 2 seconds.** The player never waits for the game to think.
 - **Hit-chance tells are stable.** "Probable" means roughly the same odds in every situation. The qualitative system is consistent enough that players develop accurate intuition over the course of a run.
 
@@ -364,10 +364,10 @@ Seven days, with explicit slack for quality work. Day-end criteria reference the
 | Day | Focus | End-of-day criterion |
 |---|---|---|
 | **Day 1** | Setup, dev environment, combat skeleton | Phaser project compiles. Hello-world is live on Cloudflare (Workers Builds) and verified on iPhone Safari portrait (ADR-0010). Click-to-move with AP works on a static map. One enemy pathfinds. CLAUDE.md is in the repo. |
-| **Day 2** | Combat completion AND combat feel | [Section 12.1](#121-combat-feel) is met for the existing combat. Hits, misses, damage-taken all read in under 250 ms. AP costs visible on hover. Enemy turns under 2 seconds. **If feel is not met, Day 3 is also combat feel.** |
+| **Day 2** | Combat completion AND combat feel | [Section 12.1](#121-combat-feel) is met for the existing combat. Hits, misses, damage-taken all read in under 250 ms. AP costs visible before commit. Enemy turns under 2 seconds. **If feel is not met, Day 3 is also combat feel.** |
 | **Day 3** | Procgen for Day 1 map | 8 apartment chunks authored. Stitcher produces valid maps with 2 reachable exits. Visual coherence at chunk seams is acceptable. Enemy and item placement works. |
 | **Day 4** | Day chain + Day 2 handcrafted maps | Both Day 2 maps (lobby, rooftop) authored. Day 1 → Day 2 transition works. Run-end screen shows the right summary. [Section 12.5](#125-onboarding) is met for the first three turns of Day 1. |
-| **Day 5** | Traits, character generation, information design pass | 5 traits implemented. 2-trait character generation works. All HUD elements from [Section 12.2](#122-information-design) visible without searching. Hover information implemented. |
+| **Day 5** | Traits, character generation, information design pass | 5 traits implemented. 2-trait character generation works. All HUD elements from [Section 12.2](#122-information-design) visible without searching. Inspection panel implemented. |
 | **Day 6** | Audio integration, UI polish, balance pass | [Section 12.4](#124-audio-coverage) is met. [Section 12.3](#123-visual-coherence) is at acceptable bar with placeholder art. Difficulty curve is tuned by 3+ test runs. |
 | **Day 7** | Final art generation, ship | All real art is in place. [Section 12.3](#123-visual-coherence) is met at full quality. itch.io page is live. Devlog is published. |
 

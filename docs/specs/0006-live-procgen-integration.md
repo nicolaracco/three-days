@@ -155,3 +155,9 @@ _(empty — both questions resolved 2026-04-27, defaults accepted: chunk library
 ## Done means
 
 A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portrait and sees a small 5×10 map centered in the viewport, with the protagonist near the top in one of three entrance-room layouts, the alien in the bottom half in one of three back-room layouts. Refreshing the page produces a different combination most of the time (9 possible × random enemy position). Movement, combat, end-turn, death overlay all work exactly as in spec 0004. `bun test` passes 130+ tests (was 107 in spec 0005; +9 enemy placement, +2 chunk library, +3 createRunState rewiring, plus the test refactor doesn't add new cases but moves them onto fixture maps). Spec 0007's task list now reads roughly: "multi-chunk stitcher with connector graph, ≥2 reachable exits validator, full GDD §8.2 chunk library, spawn slots in chunk metadata, larger maps that fill the 11×15 viewport, re-roll on bad seeds."
+
+## As-built notes (2026-12-25)
+
+- Layouts: the spec asks for different interiors. `entrance-room-a` and `entrance-room-c` are now identical except for their id, so there are two distinct entrances, not three. This came with [spec 0007](0007-full-procgen.md) (commit `92690f7`).
+- Enemy placement near the map edge was replaced by spawn slots in [spec 0007](0007-full-procgen.md).
+- Centring now applies only to maps that fit the screen. See [spec 0017](0017-following-camera.md).

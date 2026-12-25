@@ -173,3 +173,8 @@ _(empty — all six questions resolved 2026-04-26, defaults accepted: enemy spaw
 ## Done means
 
 A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portrait. Sees the protagonist and one melee alien (red circle) on the map. Taps the alien — panel updates with kind, position, AP. Taps a tile adjacent to the alien — halo, Confirm. Taps Confirm — protagonist moves there. Taps End Turn. Indicator changes to "Enemy turn"; the alien steps toward the protagonist over ~600 ms (3 visible steps). The alien stops adjacent (doesn't land on the protagonist). Indicator returns to "Your turn"; protagonist AP refills; targeting re-projects. `bun test` passes the new `pathfind.test.ts`, `enemy.test.ts`, `turn.test.ts`, plus the extensions to `movement.test.ts` and `run-state.test.ts`. The Day-1 deliverables in GDD §13 are all closed; spec 0004 (combat skeleton + feel — the Day-2 work) becomes the natural next move.
+
+## As-built notes (2026-12-25)
+
+- Events: the spec promises Phaser events for its state changes. The code has none; the scene calls the rule functions directly and replaces its state.
+- Turn indicator: the spec shows "Enemy turn". The code shows "Enemy", changed in commit `6df7eb2` and described in [spec 0011](0011-day-chain.md).

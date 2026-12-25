@@ -202,3 +202,13 @@ All five resolved at proposal time (per the user's "Perfect. Go ahead" approval)
 ## Done means
 
 A user opens the preview URL on iPhone Safari portrait, picks Marksman + Resourceful, takes the fire-escape, lands on the rooftop with **18 shots** (6 ammo + 2 magazines × 6) and the pistol cost discounted to 1 AP. Every alien in LoS wears a colored halo; the player taps the most exposed one (probable, white halo), fires for 1 AP, watches the shot draw and the alien lose 1 HP. They reload after a magazine, switch to melee for an adjacent kill, finish the rooftop's 8 turns. The §13 Day-6 player-weapon contract is closed except for the shotgun, which lands in a follow-up spec when the pickup mechanic does. The Marksman trait is no longer stubbed.
+
+## As-built notes (2026-12-25)
+
+- Status: implemented in commit `f3274a0`. No manual play-test is recorded for any **[manual]** criterion, so this stays In progress.
+- Missing unit tests: the pistol entry in the weapon data, and AP spent on a pistol miss (the test checks ammo only, and does not force a miss): [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Button labels: the spec puts the hit chance on the pistol buttons. Commit `f077aad` removed it because it did not fit; it now shows only beside the enemy. See [spec 0018](0018-run-flow-and-panel-actions.md).
+- Halos: the spec hides them when the player turn ends. They stay on screen through the enemy turn: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Miss feedback: a pistol shot that misses shows the shot line but no miss cue, and a hit loses its flash: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
+- Adjacent enemies: the halo rates the pistol shot, so melee's "certain" never appears: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Ring width: 2 px, not 1 px.

@@ -53,5 +53,12 @@ LocalStorage is read and written from a single module (planned: `systems/run-his
 - No `fetch` / `XMLHttpRequest` / `WebSocket` calls in the codebase except to bundled static asset URLs.
 - No environment variables or runtime config that imply a server.
 - Build output is fully self-contained: index.html + bundled JS + static assets.
-- LocalStorage is read/written from a single module (planned: `systems/run-history.ts`); no other module touches `window.localStorage`.
+- `rg localStorage src/` returns nothing until run history is built, and then only the one run-history module.
 - The codebase contains no save-game serializer for active run state.
+
+## Amendments
+
+**2026-12-25, checked against the code:**
+
+- Run history is not built. The game stores nothing between sessions, and `systems/run-history.ts` does not exist.
+- The rule still binds whoever builds it: run history only, one module, no mid-run save.
