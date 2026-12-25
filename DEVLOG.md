@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-25 — A finished run stays finished
+
+Ticket 04 is fixed: after a win, map taps no longer select, stage or move anything behind the overlay. The rules now refuse every action once the run has ended, so the scene is no longer the only guard. The surprise was in the enemy rules: an enemy whose attack is refused walks instead, so `enemyAct` needed its own check. **Next:** ticket 05, the stun countdown that lives in the scene.
+
 ## 2026-12-25 — Player attacks now show whether they hit
 
 Ticket 03 is fixed in code: a hit enemy flashes white for 200 ms, a killing blow is visible before the enemy disappears, and a missed pistol shot shows MISS at the target. The flash worked until spec 0010 added the stun tint, whose repaint ran right after the flash and erased it; kills had vanished at once since spec 0004. The surprise was the MISS label: it worked as asked and was still unreadable under the HP bar and shot line, so it moved and gained an outline, for enemy misses too. **Next:** judge the feel on a real iPhone, then ticket 04, input after a win.

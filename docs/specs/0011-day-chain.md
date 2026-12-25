@@ -196,6 +196,6 @@ A user opens the preview URL on iPhone Safari portrait. They play a Day-1 procge
 ## As-built notes (2026-12-25)
 
 - Rooftop win: the spec says both "turn >= 8" and "end turn 8 cycles". The code follows the second, so the win comes after eight full turns and the overlay reads "Turn 9", not "Turn 8".
-- Input lock: the spec locks all input at run end. After a win, taps on the map can still select, stage and move: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md).
+- Input lock: until 2026-12-25, taps on the map could still select, stage and move after a win. Fixed, and the rules now refuse actions too: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md).
 - Inventory on Day 2: the spec says it can be read from the item buttons. A lone button shows no count, and the medkit button is hidden at full HP: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Lobby enemies: changed by [spec 0012](0012-ranged-enemies-los.md).

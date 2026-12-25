@@ -274,3 +274,24 @@ describe("enemyAct ranged behavior (spec 0012)", () => {
     expect(["moved", "idle"]).toContain(result.kind);
   });
 });
+
+describe("enemyAct after the run has ended (spec 0011)", () => {
+  // Adjacent: would attack. Three tiles away: would move.
+  test.each([-1, -3])(
+    "is idle with the protagonist at row offset %d",
+    (dRow) => {
+      const state = withProtagonistRelativeToEnemy(onEnemyTurn(), 0, dRow);
+      const enemyId = state.enemies[0].id;
+      expect(enemyAct(state, enemyId).kind).not.toBe("idle");
+      const ended: RunState = {
+        ...state,
+        runEnd: { kind: "lost", reason: "killed" },
+      };
+      expect(enemyAct(ended, enemyId)).toEqual({
+        kind: "idle",
+        state: ended,
+        enemyId,
+      });
+    },
+  );
+});

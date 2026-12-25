@@ -551,3 +551,17 @@ describe("Player pistol attacks (spec 0015)", () => {
     expect(result.state.protagonist.currentAP).toBe(startingAP - 1);
   });
 });
+
+describe("attacks after the run has ended (spec 0011)", () => {
+  test("a valid attack is rejected with 'run-ended'", () => {
+    const state = withPlayerAdjacent(createRunState());
+    expect(commitAttack(state, PLAYER_ATTACK).ok).toBe(true);
+    const ended: RunState = {
+      ...state,
+      runEnd: { kind: "won", reason: "commander-dead" },
+    };
+    const rejection = { ok: false, reason: "run-ended" } as const;
+    expect(attackResult(ended, PLAYER_ATTACK)).toEqual(rejection);
+    expect(commitAttack(ended, PLAYER_ATTACK)).toEqual(rejection);
+  });
+});
