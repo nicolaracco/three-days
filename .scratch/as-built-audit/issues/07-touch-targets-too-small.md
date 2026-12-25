@@ -20,7 +20,7 @@ Found by reading the code:
 
 ## Comments
 
-**2026-12-25:** Fixed in code. Hit areas and button positions come from `systems/button-layout.ts`, which has unit tests.
+**2026-12-25:** Fixed in code. The action buttons' positions and hit areas, and End Turn's hit area, come from `systems/button-layout.ts`, which has unit tests. Start and the trait cards respond exactly where they are drawn.
 
 - The HUD is 44 px tall instead of 40, so End Turn's full hit area fits inside it. The panel gave up the 4 px, and the map area is still 480 px.
 - Action buttons are 132x44. Two buttons now stack instead of sharing the width: at 14 px, "Medkit (1 AP)" needs 110 px and half a slot was 62. The longest label is 119 px.
@@ -29,6 +29,6 @@ Found by reading the code:
 
 Checked in Chromium: taps near all four corners, in the middle and just outside End Turn and each action button at 390x693, the same for End Turn and the first action button at 1280x800, and two corners of Start at 390x693.
 
-Known limit: hit-chance labels of neighbouring enemies overlap more than before (added to ticket 08). Panel text hidden behind buttons is ticket 14.
+Known limit: hit-chance labels of neighbouring enemies overlap more than before (added to ticket 08). Exit captions overlap each other on 5 of 500 seeds, up from 2, and some panel text is hidden behind buttons: both are ticket 14.
 
 Left for a human: check iPhone Safari portrait on the preview URL, then set this to `resolved`.

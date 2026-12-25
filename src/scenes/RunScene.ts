@@ -454,12 +454,12 @@ export class RunScene extends Phaser.Scene {
 
   /** Shift a centred map label sideways until the camera can show all of it. */
   private keepLabelOnMap(label: Phaser.GameObjects.Text): void {
-    const worldWidth = Math.max(
-      viewport.WORKING_WIDTH,
-      this.state.map.width * TILE_SIZE,
-    );
+    const { width } = this.state.map;
+    const mapRight = tileToPixel({ col: width, row: 0 }, this.gridCfg).x;
+    // A small map is centred, so the same margin is visible on both sides.
+    const worldRight = mapRight + this.gridCfg.offset.x;
     const half = label.width / 2;
-    label.setX(Phaser.Math.Clamp(label.x, half, worldWidth - half));
+    label.setX(Phaser.Math.Clamp(label.x, half, worldRight - half));
   }
 
   private renderEnemies(): void {
@@ -1132,8 +1132,8 @@ export class RunScene extends Phaser.Scene {
 
   /**
    * Compute the 0–2 buttons that should be visible in the action area
-   * for the current state. A label has about 15 characters
-   * before it outgrows its button.
+   * for the current state. A label has about 15 characters before it
+   * outgrows its button.
    */
   private computeActionSlots(): ActionSlot[] {
     if (this.state.activeTurn !== "player") return [];

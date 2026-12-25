@@ -33,8 +33,8 @@ export function touchTarget(visual: Size): Rect {
 
 /**
  * Screen positions of the panel's action buttons, first action on top. The
- * panel has room for at most two. They stack because two side by side are too narrow for labels at the minimum
- * text size.
+ * panel has room for at most two. They stack because two side by side are too
+ * narrow for labels at the minimum text size.
  */
 export function actionButtonRects(count: number): Rect[] {
   const width = viewport.ACTION_BUTTON_WIDTH;
