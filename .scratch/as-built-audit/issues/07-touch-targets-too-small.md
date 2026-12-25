@@ -1,6 +1,6 @@
 # 07: Buttons and text fall below the touch and legibility minimums
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** None
 
 **What to build:** every button has a hit area of at least 44x44 logical px that lines up with what is drawn, and text meets ADR-0008's 14 px body minimum.
@@ -16,7 +16,7 @@ Found by reading the code:
 - [x] Every hit area is at least 44x44 and covers the whole drawn button.
 - [x] Text is at least 14 px, or ADR-0008 is amended with the exceptions and why.
 - [x] Labels fit in one-button and two-button layouts.
-- [ ] Manual check on iPhone Safari portrait.
+- [x] Manual check on iPhone Safari portrait.
 
 ## Comments
 
@@ -32,3 +32,5 @@ Checked in Chromium: taps near all four corners, in the middle and just outside 
 Known limit: hit-chance labels of neighbouring enemies overlap more than before (added to ticket 08). Exit captions overlap each other on 5 of 500 seeds, up from 2, and some panel text is hidden behind buttons: both are ticket 14.
 
 Left for a human: check iPhone Safari portrait on the preview URL, then set this to `resolved`.
+
+**2026-12-25:** The maintainer checked on a phone and confirmed that the melee and pistol buttons, End Turn, the trait picker, and the exit captions and hit-chance labels all look fine.
