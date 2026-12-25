@@ -57,4 +57,4 @@ A move costs the AP of the shortest walkable path. The map only offers tiles who
 
 - This supersedes the straight-line cost and instant move in [spec 0002](0002-click-to-move-with-ap.md).
 - Status evidence: commit `f9b9925` records that the user confirmed the tile-by-tile walk and the path-based costs. No desktop check is recorded, so this stays In progress.
-- In a landscape desktop browser no move is possible at all: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
+- In a landscape desktop browser no move was possible at all until [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).

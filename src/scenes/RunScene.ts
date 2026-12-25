@@ -42,6 +42,7 @@ import { hasLoS } from "../systems/los";
 import { getTrait, type TraitId } from "../systems/trait";
 import type { ExitTile } from "../systems/map";
 import { apCostToReach, reachableTiles } from "../systems/movement";
+import { isRotationRequired } from "../systems/orientation";
 import {
   type RunState,
   advanceTurn,
@@ -2024,8 +2025,10 @@ export class RunScene extends Phaser.Scene {
   // ----- Orientation -----
 
   private checkOrientation(): void {
-    const isPortrait = this.scale.isPortrait;
-    this.orientationOverlay.setVisible(!isPortrait);
-    this.isOrientationLocked = !isPortrait;
+    this.isOrientationLocked = isRotationRequired({
+      isPortrait: this.scale.isPortrait,
+      hasCoarsePointer: window.matchMedia("(pointer: coarse)").matches,
+    });
+    this.orientationOverlay.setVisible(this.isOrientationLocked);
   }
 }

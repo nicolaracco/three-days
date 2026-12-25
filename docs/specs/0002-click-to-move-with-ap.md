@@ -177,7 +177,7 @@ A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portra
 
 ## As-built notes (2026-12-25)
 
-- Orientation: the spec says the rotate overlay only fires on touch devices. The code has no touch check, so a landscape desktop browser is locked: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
+- Orientation: the spec says the rotate overlay only fires on touch devices. The code had no touch check, so a landscape desktop browser was locked. Fixed in [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
 - Cost and movement: the spec uses straight-line distance and an instant move. Superseded by [spec 0016](0016-path-based-movement.md) (commit `278b76d`).
 - Events: the spec promises Phaser events for its state changes. The code has none; the scene calls the rule functions directly and replaces its state.
 - Cancel: the spec says a tap outside the map cancels a staged move. The code ignores that tap and keeps the stage: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
