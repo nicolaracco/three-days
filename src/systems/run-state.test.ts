@@ -9,6 +9,7 @@ import {
   checkRunEnd,
   commitMove,
   planMove,
+  putWeaponInHand,
   createRunState,
   createRunStateFromMap,
   pistolApCost,
@@ -50,11 +51,11 @@ describe("createRunState (procgen runtime)", () => {
     expect(state.enemies[0].kind).toBe("melee");
   });
 
-  test("protagonist starts at full HP with the improvised-melee weapon equipped", () => {
+  test("protagonist starts at full HP with the pistol in hand", () => {
     const state = createRunState({ seed: 12345 });
     expect(state.protagonist.currentHP).toBe(balance.PROTAGONIST_HP);
     expect(state.protagonist.maxHP).toBe(balance.PROTAGONIST_HP);
-    expect(state.protagonist.weaponId).toBe("improvised-melee");
+    expect(state.protagonist.weaponInHand).toBe("pistol");
   });
 
   test("two states with the same seed are structurally equal", () => {
@@ -915,5 +916,95 @@ describe("actions after the run has ended (spec 0011)", () => {
   test("the turn cannot be advanced", () => {
     const state: RunState = { ...fixtureState(), runEnd: won };
     expect(advanceTurn(state)).toBe(state);
+  });
+});
+
+describe("putWeaponInHand (spec 0019)", () => {
+  test("changes the weapon in hand and spends nothing else", () => {
+    const state = fixtureState();
+    const result = putWeaponInHand(state, "improvised-melee");
+    if (!result.ok) throw new Error("expected the switch to be allowed");
+    expect(result.state).toEqual({
+      ...state,
+      protagonist: { ...state.protagonist, weaponInHand: "improvised-melee" },
+    });
+    expect(state.protagonist.weaponInHand).toBe("pistol");
+  });
+
+  test("is allowed with no AP and with an empty pistol", () => {
+    const base = fixtureState();
+    const state: RunState = {
+      ...base,
+      protagonist: {
+        ...base.protagonist,
+        weaponInHand: "improvised-melee",
+        currentAP: 0,
+        pistolAmmo: 0,
+      },
+    };
+    const result = putWeaponInHand(state, "pistol");
+    if (!result.ok) throw new Error("expected the switch to be allowed");
+    expect(result.state.protagonist.weaponInHand).toBe("pistol");
+  });
+
+  test("is refused during the enemy turn", () => {
+    const state = advanceTurn(fixtureState());
+    expect(putWeaponInHand(state, "improvised-melee")).toEqual({
+      ok: false,
+      reason: "not-player-turn",
+    });
+  });
+
+  test("is refused once the run has ended", () => {
+    const state: RunState = {
+      ...fixtureState(),
+      runEnd: { kind: "lost", reason: "killed" },
+    };
+    expect(putWeaponInHand(state, "improvised-melee")).toEqual({
+      ok: false,
+      reason: "run-ended",
+    });
+  });
+
+  test("the choice lasts between turns and into Day 2", () => {
+    const result = putWeaponInHand(fixtureState(), "improvised-melee");
+    if (!result.ok) throw new Error("expected the switch to be allowed");
+    const nextTurn = advanceTurn(advanceTurn(result.state));
+    expect(nextTurn.protagonist.weaponInHand).toBe("improvised-melee");
+    const day2 = transitionToDay2(nextTurn, "stairwell");
+    expect(day2.protagonist.weaponInHand).toBe("improvised-melee");
+  });
+});
+
+describe("Hypochondriac penalty record (spec 0019)", () => {
+  function penaltyTurn(): RunState {
+    const base = createRunStateFromMap({
+      seed: 1,
+      map: loadDay1Map(),
+      traits: ["hypochondriac"],
+    });
+    return advanceTurn(
+      advanceTurn({
+        ...base,
+        protagonist: { ...base.protagonist, hypochondriacPenaltyPending: true },
+      }),
+    );
+  }
+
+  test("is set on the turn the AP is lost, and not before", () => {
+    expect(fixtureState().protagonist.hypochondriacPenaltyThisTurn).toBe(false);
+    const state = penaltyTurn();
+    expect(state.protagonist.currentAP).toBe(balance.MAX_AP - 1);
+    expect(state.protagonist.hypochondriacPenaltyThisTurn).toBe(true);
+  });
+
+  test("is cleared by the next turn", () => {
+    const next = advanceTurn(advanceTurn(penaltyTurn()));
+    expect(next.protagonist.hypochondriacPenaltyThisTurn).toBe(false);
+  });
+
+  test("is cleared by Day 2", () => {
+    const day2 = transitionToDay2(penaltyTurn(), "stairwell");
+    expect(day2.protagonist.hypochondriacPenaltyThisTurn).toBe(false);
   });
 });

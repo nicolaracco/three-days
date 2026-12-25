@@ -85,11 +85,10 @@ Mechanisms:
 Built differently, by decision or deferral:
 
 - There is no `data/sprites.json`; glyphs are drawn as shapes and text (ADR-0006). Exit types differ by colour and caption, not by icon.
-- Tapping an enemy only selects it; a panel button stages the attack. For moves, the first tap stages, as written above.
 - `Phaser.Scale` has no `min` or `max`.
 - There is no audio, so the user-gesture audio unlock does not exist yet. It is required when audio lands.
 
-Changed on 2026-12-25, not built yet ([spec 0019](../specs/0019-weapon-in-hand-and-action-area.md)):
+Changed and built on 2026-12-25 ([spec 0019](../specs/0019-weapon-in-hand-and-action-area.md)):
 
 - **Targeting shows one weapon at a time.** The protagonist has one weapon in hand, and the map marks every enemy that weapon can hit, not every weapon's options at once. Two attacks per enemy, each with an AP cost and a hit chance, do not fit around a 32 px tile at 14 px text. Switching is free and never automatic, so the other weapon's hit chances are one tap away, and a weapon's button is highlighted when it has a target. Rejected: stacked abbreviations such as `P2 prob`, which players would have to learn, and letting the game pick the attack, which removes Marksman's choice.
 - **AP cost sits on the weapon's button, not beside each target,** because it is the same for every target.
@@ -102,7 +101,7 @@ Still the decision, but broken by the code:
 
 - Hit-chance marks and the Vigilant overlay go stale during the enemy turn, and a tap outside the map does not cancel a staged action: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 
-Exception to the 14 px minimum: the build tag in the panel corner is 9 px. It identifies the build for testers, and players never need it.
+Exception to the 14 px minimum: the build tag is 9 px. It identifies the build for testers, and players never need it.
 
 Fixed the same day: hit areas below 44 × 44, and text below 14 px in the HUD, trait descriptions and map labels: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 

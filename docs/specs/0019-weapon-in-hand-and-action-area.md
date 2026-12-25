@@ -1,6 +1,6 @@
 # Spec 0019: Weapon in hand and a permanent action area
 
-**Status:** ready-for-agent
+**Status:** In progress
 **Related ADRs:** ADR-0004, ADR-0008, ADR-0009, ADR-0011, ADR-0012
 **Origin:** Designed with the maintainer on 2026-12-25, starting from [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md). The layout was chosen from a prototype tried on a phone.
 
@@ -182,3 +182,14 @@ Tapping an enemy stages the attack. Tapping it again, or Confirm, carries it out
 - Measured in the prototype at 14 px: `Commander · no line of sight · HP 6/6` ends at 320 of 360 px, and a 40-character line at 346.
 - This changes behaviour described in specs [0008](0008-build-version-tag.md) (build tag), [0010](0010-items.md) (item buttons), [0013](0013-traits.md) (trait names on Day 2), [0015](0015-player-ranged-weapons.md) (hit-chance labels, no weapon switching) and [0018](0018-run-flow-and-panel-actions.md) (panel actions, stories 13 to 18). Each gets a dated note when this is built.
 - Ticket 08 touches the same scene code. Doing it right after this spec avoids fixing marks that are about to be replaced.
+
+## As-built notes (2026-12-25)
+
+- Status: implemented, with every rule covered by unit tests. The manual play-test above has not been done on a desktop or an iPhone, so this stays In progress. The flows were driven in Chromium at 360 by 640 px.
+- Cases the spec leaves open:
+  - A medkit's line gives the HP it will really restore, so it says `heals 1 HP` at 5 of 6 HP.
+  - The fire escape's line says `needs Athletic` only to a protagonist without it. Otherwise an exit shows its move cost, or `out of range`.
+  - A wall's line is `Wall`.
+  - Weapon buttons are not dimmed when the weapon cannot attack, because it can still be put in hand (story 7).
+  - A tap on a dimmed action explains it and keeps what was staged.
+- Left to [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md), as agreed: marks stay on the map during the enemy turn. A tap on the panel now clears the flashbang hint, but a tap on the map does not.

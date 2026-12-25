@@ -209,3 +209,4 @@ A user opens the preview URL, lands on the new `TraitsScene` after pressing Star
 - Cards: 332 by 82 px with names and descriptions at 14 px, not about 340 by 84 with 16 px names and 11 px descriptions: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Marksman stub: superseded by [spec 0015](0015-player-ranged-weapons.md), along with its two criteria.
 - GDD: the spec cites GDD 6.2 for Vigilant and Marksman. That section listed Ex-military and Hardened until version 0.4 (2026-12-25).
+- Trait names on Day 2: removed from the panel on 2026-12-25, and the Medkit button is always shown, dimmed for Vigilant with the reason: [spec 0019](0019-weapon-in-hand-and-action-area.md). The panel also explains the Hypochondriac penalty on the turn it is taken.

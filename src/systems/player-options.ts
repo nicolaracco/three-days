@@ -1,0 +1,312 @@
+/**
+ * What the player is offered right now (spec 0019): the weapons and actions in
+ * the panel, the enemies to mark on the map, and the panel's detail line.
+ *
+ * Pure functions. No Phaser. The scene draws the result and sends taps back;
+ * it decides nothing itself (ADR-0004).
+ */
+
+import balance from "../data/balance.json";
+import { type AttackResult, attackApCost, attackResult } from "./combat";
+import type { HitChance } from "./cover";
+import type { Enemy } from "./enemy";
+import type { TilePos } from "./grid";
+import type { ItemKind } from "./item";
+import type { ExitType } from "./map";
+import { type RunState, enemiesInFlashbangReach, moveCost } from "./run-state";
+import { CARRIED_WEAPON_IDS, type CarriedWeaponId, getWeapon } from "./weapon";
+
+export type Selection =
+  | { kind: "protagonist" }
+  | { kind: "tile"; pos: TilePos }
+  | { kind: "enemy"; id: string };
+
+/** Actions other than attacking and moving. Each has its own button. */
+export type ActionId = "reload" | "medkit" | "flashbang";
+
+/** An attack is always made with the weapon in hand. */
+export type StagedAction =
+  | { kind: "move"; pos: TilePos }
+  | { kind: "attack"; targetId: string }
+  | { kind: ActionId };
+
+/** What the player has chosen so far. None of it is part of the run. */
+export interface PlayerView {
+  selection: Selection;
+  staged: StagedAction | null;
+  /** The unavailable action the player just tapped, to explain it. */
+  refusedAction: ActionId | null;
+}
+
+export interface WeaponOption {
+  id: CarriedWeaponId;
+  cost: number;
+  /** Null for a weapon that needs no rounds. */
+  rounds: { left: number; capacity: number } | null;
+  inHand: boolean;
+  /** Whether it can hit any enemy now. */
+  hasTarget: boolean;
+}
+
+export interface ActionOption {
+  id: ActionId;
+  cost: number;
+  /** Magazines or items left. */
+  count: number;
+  staged: boolean;
+  /** Why it cannot be used now, or null when it can. */
+  blocked: string | null;
+}
+
+/** An enemy the weapon in hand can hit now. */
+export interface Mark {
+  enemyId: string;
+  hitChance: HitChance;
+  /** Filled pips out of four. */
+  pips: number;
+}
+
+export interface PlayerOptions {
+  weapons: WeaponOption[];
+  actions: ActionOption[];
+  canConfirm: boolean;
+  marks: Mark[];
+  /** One line about the selection or the staged action. */
+  detail: string;
+}
+
+const PIPS: Record<HitChance, number> = {
+  certain: 4,
+  probable: 3,
+  risky: 2,
+  unlikely: 1,
+};
+
+/** Why the weapon in hand cannot hit an enemy. Other refusals never show. */
+const ATTACK_REFUSAL: Partial<
+  Record<Extract<AttackResult, { ok: false }>["reason"], string>
+> = {
+  "insufficient-ap": "not enough AP",
+  "no-ammo": "no rounds",
+  "out-of-range": "not adjacent",
+  "no-line-of-sight": "no line of sight",
+};
+
+const ITEM_NAME: Record<ItemKind, string> = {
+  medkit: "Medkit",
+  flashbang: "Flashbang",
+};
+
+const EXIT_NAME: Record<ExitType, string> = {
+  stairwell: "Stairwell",
+  "fire-escape": "Fire-escape",
+};
+
+export function playerOptions(
+  state: RunState,
+  view: PlayerView,
+): PlayerOptions {
+  const actions = actionOptions(state, view.staged);
+  return {
+    weapons: CARRIED_WEAPON_IDS.map((id) => weaponOption(state, id)),
+    actions,
+    canConfirm:
+      view.staged !== null &&
+      state.activeTurn === "player" &&
+      state.runEnd === null,
+    marks: marksFor(state, state.protagonist.weaponInHand),
+    detail: detailLine(state, view, actions),
+  };
+}
+
+function weaponOption(state: RunState, id: CarriedWeaponId): WeaponOption {
+  const weapon = getWeapon(id);
+  if (!weapon) throw new Error(`Carried weapon missing from data: ${id}`);
+  return {
+    id,
+    cost: attackApCost(state, "player", weapon),
+    rounds:
+      id === "pistol"
+        ? {
+            left: state.protagonist.pistolAmmo,
+            capacity: balance.PISTOL_MAG_SIZE,
+          }
+        : null,
+    inHand: state.protagonist.weaponInHand === id,
+    hasTarget: marksFor(state, id).length > 0,
+  };
+}
+
+function playerAttack(
+  state: RunState,
+  weaponId: CarriedWeaponId,
+  targetId: string,
+): AttackResult {
+  return attackResult(state, { attackerSide: "player", weaponId, targetId });
+}
+
+function marksFor(state: RunState, weaponId: CarriedWeaponId): Mark[] {
+  if (state.activeTurn !== "player") return [];
+  return state.enemies.flatMap((enemy) => {
+    const attack = playerAttack(state, weaponId, enemy.id);
+    if (!attack.ok) return [];
+    return [
+      {
+        enemyId: enemy.id,
+        hitChance: attack.level,
+        pips: PIPS[attack.level],
+      },
+    ];
+  });
+}
+
+// ----- Actions -----
+
+function actionOptions(
+  state: RunState,
+  staged: StagedAction | null,
+): ActionOption[] {
+  const { inventory, pistolMagazines } = state.protagonist;
+  const options: Omit<ActionOption, "staged">[] = [
+    {
+      id: "reload",
+      cost: balance.RELOAD_AP_COST,
+      count: pistolMagazines,
+      blocked: reloadBlocked(state),
+    },
+    {
+      id: "medkit",
+      cost: balance.USE_ITEM_AP_COST,
+      count: inventory.medkit,
+      blocked: medkitBlocked(state),
+    },
+    {
+      id: "flashbang",
+      cost: balance.USE_ITEM_AP_COST,
+      count: inventory.flashbang,
+      blocked: flashbangBlocked(state),
+    },
+  ];
+  return options.map((o) => ({ ...o, staged: staged?.kind === o.id }));
+}
+
+// The order of the checks is the order in which the player learns them.
+
+function reloadBlocked({ protagonist: p }: RunState): string | null {
+  if (p.pistolMagazines <= 0) return "No magazines";
+  // Reloading early would waste the rounds left, so it is not offered.
+  if (p.pistolAmmo > 0) return "Pistol still has rounds";
+  return apBlocked(p.currentAP, balance.RELOAD_AP_COST);
+}
+
+function medkitBlocked({ protagonist: p, traits }: RunState): string | null {
+  if (traits.includes("vigilant")) return "Vigilant cannot heal";
+  if (p.inventory.medkit <= 0) return "No medkits";
+  if (p.currentHP >= p.maxHP) return "HP is full";
+  return apBlocked(p.currentAP, balance.USE_ITEM_AP_COST);
+}
+
+function flashbangBlocked({ protagonist: p }: RunState): string | null {
+  if (p.inventory.flashbang <= 0) return "No flashbangs";
+  return apBlocked(p.currentAP, balance.USE_ITEM_AP_COST);
+}
+
+function apBlocked(currentAP: number, cost: number): string | null {
+  return currentAP < cost ? "Not enough AP" : null;
+}
+
+// ----- Detail line -----
+// No line may exceed 41 characters: that is the panel's width at 14 px.
+
+function detailLine(
+  state: RunState,
+  view: PlayerView,
+  actions: ActionOption[],
+): string {
+  const refusal = actions.find((a) => a.id === view.refusedAction)?.blocked;
+  if (refusal) return refusal;
+  return (
+    stagedEffect(state, view.staged) ?? selectionDetail(state, view.selection)
+  );
+}
+
+/** What a staged reload or item will do. Moves and attacks show their target. */
+function stagedEffect(
+  state: RunState,
+  staged: StagedAction | null,
+): string | null {
+  switch (staged?.kind) {
+    case "reload":
+      return "Reload · uses 1 magazine";
+    case "medkit": {
+      const { currentHP, maxHP } = state.protagonist;
+      const healed = Math.min(balance.ITEM_MEDKIT_HEAL, maxHP - currentHP);
+      return `Medkit · heals ${healed} HP`;
+    }
+    case "flashbang":
+      return `Flashbang · stuns ${enemiesInFlashbangReach(state).length} adjacent`;
+    default:
+      return null;
+  }
+}
+
+function selectionDetail(state: RunState, selection: Selection): string {
+  switch (selection.kind) {
+    case "protagonist":
+      return protagonistDetail(state);
+    case "enemy": {
+      const enemy = state.enemies.find((e) => e.id === selection.id);
+      return enemy ? enemyDetail(state, enemy) : protagonistDetail(state);
+    }
+    case "tile":
+      return tileDetail(state, selection.pos);
+  }
+}
+
+function protagonistDetail(state: RunState): string {
+  if (state.protagonist.hypochondriacPenaltyThisTurn) {
+    return "You · Hypochondriac: -1 AP";
+  }
+  return `You · ${objective(state)}`;
+}
+
+function objective(state: RunState): string {
+  switch (state.day2MapKey) {
+    case null:
+      return "Reach an exit";
+    case "lobby":
+      return "Eliminate the commander";
+    case "rooftop": {
+      const goal = balance.ROOFTOP_SURVIVE_TURNS;
+      return `Survive ${Math.min(state.turn, goal)}/${goal} turns`;
+    }
+  }
+}
+
+function enemyDetail(state: RunState, enemy: Enemy): string {
+  const attack = playerAttack(state, state.protagonist.weaponInHand, enemy.id);
+  const chance = attack.ok ? attack.level : ATTACK_REFUSAL[attack.reason];
+  const hp = `HP ${Math.max(0, enemy.currentHP)}/${enemy.maxHP}`;
+  return [enemyName(enemy), chance, hp].filter(Boolean).join(" · ");
+}
+
+function enemyName(enemy: Enemy): string {
+  if (enemy.isCommander) return "Commander";
+  return enemy.kind === "melee" ? "Melee alien" : "Ranged alien";
+}
+
+function tileDetail(state: RunState, pos: TilePos): string {
+  const tile = state.map.tiles[pos.row]?.[pos.col];
+  if (!tile || tile.kind === "wall") return "Wall";
+  const cost = moveCost(state, pos);
+  const reach = cost === null ? "out of range" : `cost ${cost} AP`;
+  if (tile.kind === "exit") {
+    const isGated =
+      tile.traitGate === "athletic" && !state.traits.includes("athletic");
+    return `Exit: ${EXIT_NAME[tile.exitType]} · ${isGated ? "needs Athletic" : reach}`;
+  }
+  const item = state.itemsOnMap.find(
+    (i) => i.position.col === pos.col && i.position.row === pos.row,
+  );
+  return `${item ? `Item: ${ITEM_NAME[item.kind]}` : "Floor"} · ${reach}`;
+}

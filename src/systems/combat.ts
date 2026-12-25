@@ -24,7 +24,7 @@ import { hasLoS } from "./los";
 import { nextRoll01 } from "./rng";
 import type { RunState } from "./run-state";
 import { pistolApCost } from "./run-state";
-import { getWeapon } from "./weapon";
+import { type Weapon, getWeapon } from "./weapon";
 
 export interface AttackParams {
   attackerSide: "player" | "enemy";
@@ -47,7 +47,9 @@ type AttackFailure = {
     | "run-ended";
 };
 
-export type AttackResult = { ok: true; damage: number } | AttackFailure;
+export type AttackResult =
+  | { ok: true; damage: number; level: HitChance }
+  | AttackFailure;
 
 export type CommitAttackResult =
   | {
@@ -87,6 +89,20 @@ function resolveTarget(
   return state.enemies.find((e) => e.id === targetId) ?? null;
 }
 
+/**
+ * AP one attack costs. Spec 0015: Marksman discounts the player's pistol;
+ * every other weapon uses the cost declared in the JSON.
+ */
+export function attackApCost(
+  state: RunState,
+  side: AttackParams["attackerSide"],
+  weapon: Weapon,
+): number {
+  return side === "player" && weapon.id === "pistol"
+    ? pistolApCost(state.traits)
+    : weapon.apCost;
+}
+
 /** Pure: compute whether `params` describes a valid attack. No state change. */
 export function attackResult(
   state: RunState,
@@ -103,14 +119,7 @@ export function attackResult(
   const target = resolveTarget(state, params.targetId);
   if (!target) return { ok: false, reason: "no-target" };
 
-  // Spec 0015: when the player fires the pistol, the effective AP cost
-  // is `pistolApCost(state.traits)` (Marksman → 1, default → 2). Other
-  // weapons use the JSON-declared cost directly.
-  const effectiveApCost =
-    params.attackerSide === "player" && params.weaponId === "pistol"
-      ? pistolApCost(state.traits)
-      : weapon.apCost;
-  if (attacker.currentAP < effectiveApCost) {
+  if (attacker.currentAP < attackApCost(state, params.attackerSide, weapon)) {
     return { ok: false, reason: "insufficient-ap" };
   }
 
@@ -140,7 +149,14 @@ export function attackResult(
     return { ok: false, reason: "no-line-of-sight" };
   }
 
-  return { ok: true, damage: weapon.damage };
+  // Spec 0014: the qualitative hit chance the attack is rolled against.
+  const level = hitChance({
+    attacker: attacker.position,
+    target: target.position,
+    weaponRange: weapon.range,
+    cover: coverBetween(attacker.position, target.position, state.map),
+  });
+  return { ok: true, damage: weapon.damage, level };
 }
 
 /**
@@ -161,31 +177,9 @@ export function commitAttack(
   const weapon = getWeapon(params.weaponId);
   if (!weapon) return { ok: false, reason: "no-weapon" };
 
-  // Spec 0014: compute the qualitative hit-chance level and roll
-  // against it. Misses still cost AP and still propagate rngState,
-  // but apply no damage.
-  const attackerActor =
-    params.attackerSide === "player"
-      ? state.protagonist
-      : state.enemies.find((e) => e.id === params.attackerId);
-  const targetActor =
-    params.targetId === "protagonist"
-      ? state.protagonist
-      : state.enemies.find((e) => e.id === params.targetId);
-  if (!attackerActor || !targetActor) {
-    return { ok: false, reason: "no-target" };
-  }
-  const cover = coverBetween(
-    attackerActor.position,
-    targetActor.position,
-    state.map,
-  );
-  const level = hitChance({
-    attacker: attackerActor.position,
-    target: targetActor.position,
-    weaponRange: weapon.range,
-    cover,
-  });
+  // Spec 0014: roll against the hit chance. Misses still cost AP and still
+  // propagate rngState, but apply no damage.
+  const { level } = result;
   const probability = hitChanceProbability(level);
   const { value: roll, nextState: nextRngState } = nextRoll01(state.rngState);
   const hit = roll < probability;
@@ -195,12 +189,7 @@ export function commitAttack(
   let killed = false;
 
   // Attacker AP deduction (always — miss still spends AP).
-  // Spec 0015: player pistol shots use `pistolApCost(traits)` (Marksman
-  // discount); melee + enemy weapons use the JSON-declared cost.
-  const apCost =
-    params.attackerSide === "player" && params.weaponId === "pistol"
-      ? pistolApCost(state.traits)
-      : weapon.apCost;
+  const apCost = attackApCost(state, params.attackerSide, weapon);
   if (params.attackerSide === "player") {
     nextProtagonist = {
       ...nextProtagonist,
