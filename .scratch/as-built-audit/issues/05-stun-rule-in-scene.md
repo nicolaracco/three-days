@@ -15,3 +15,5 @@ The skip and the decrement of `stunnedTurns` exist only in `RunScene.runEnemiesS
 **2026-12-25:** Fixed. `enemyAct` skips a stunned enemy's turn, counts the stun down and returns `stunned`. `runEnemyTurn` and the scene both move on to the next enemy on that result, and the scene only repaints.
 
 Checked in Chromium at 1280x800 and 390x844 with a flashbang used beside a melee alien: grey and idle for one enemy turn, then red again and attacking on the next.
+
+The check ran on the local dev server, with one melee alien. Not checked: iPhone Safari on the preview URL, and stunning a ranged alien.
