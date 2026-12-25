@@ -12,6 +12,7 @@ import {
   type RunState,
   advanceTurn,
   createRunStateFromMap,
+  reloadPistol,
   transitionToDay2,
   useFlashbang,
   useMedkit,
@@ -311,6 +312,19 @@ describe("actions", () => {
             );
           }
         }
+      }
+    }
+  });
+
+  test("a reload is offered exactly when an empty pistol can be reloaded", () => {
+    for (const pistolMagazines of [0, 1]) {
+      for (const currentAP of [1, 2]) {
+        const state = run({
+          protagonist: { pistolAmmo: 0, pistolMagazines, currentAP },
+        });
+        expect(action(state, "reload").blocked === null).toBe(
+          reloadPistol(state).ok,
+        );
       }
     }
   });

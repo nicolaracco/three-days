@@ -1264,6 +1264,7 @@ export class RunScene extends Phaser.Scene {
     }
     this.isAnimating = true;
     this.targetingLayer.removeAll(true);
+    this.refreshMarks();
     this.refreshPanel();
     this.advancePlayerStep(path, finalState, 1);
   }
@@ -1432,6 +1433,7 @@ export class RunScene extends Phaser.Scene {
    */
   private finishPlayerAttack(targetId: string, killed: boolean): void {
     if (killed) this.emptyEnemyHpBar(targetId);
+    this.refreshMarks();
     this.refreshHpBars();
     this.refreshHUD();
     this.time.delayedCall(FLASH_MS, () => {

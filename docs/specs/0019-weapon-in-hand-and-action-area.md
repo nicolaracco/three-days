@@ -192,4 +192,5 @@ Tapping an enemy stages the attack. Tapping it again, or Confirm, carries it out
   - A wall's line is `Wall`.
   - Weapon buttons are not dimmed when the weapon cannot attack, because it can still be put in hand (story 7).
   - A tap on a dimmed action explains it and keeps what was staged.
+  - Confirm is red while an attack is staged, as the old Confirm Attack button was.
 - Left to [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md), as agreed: marks stay on the map during the enemy turn. A tap on the panel now clears the flashbang hint, but a tap on the map does not.

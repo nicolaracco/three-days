@@ -362,7 +362,7 @@ export function advanceTurn(state: RunState): RunState {
   // the same map doesn't re-arm.
   const consumePenalty = state.protagonist.hypochondriacPenaltyPending;
   const refilledAP = consumePenalty
-    ? Math.max(0, state.protagonist.maxAP - 1)
+    ? Math.max(0, state.protagonist.maxAP - balance.HYPOCHONDRIAC_AP_PENALTY)
     : state.protagonist.maxAP;
   return {
     ...state,

@@ -265,7 +265,7 @@ function selectionDetail(state: RunState, selection: Selection): string {
 
 function protagonistDetail(state: RunState): string {
   if (state.protagonist.hypochondriacPenaltyThisTurn) {
-    return "You · Hypochondriac: -1 AP";
+    return `You · Hypochondriac: -${balance.HYPOCHONDRIAC_AP_PENALTY} AP`;
   }
   return `You · ${objective(state)}`;
 }
