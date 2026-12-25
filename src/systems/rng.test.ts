@@ -105,6 +105,18 @@ describe("roll01", () => {
   });
 });
 
+describe("state", () => {
+  test("lets nextRoll01 continue the sequence where the generator stopped", () => {
+    const rng = createRng(12345);
+    const uninterrupted = createRng(12345);
+    for (let i = 0; i < 7; i++) {
+      rng.next();
+      uninterrupted.next();
+    }
+    expect(nextRoll01(rng.state()).value).toBe(uninterrupted.next());
+  });
+});
+
 describe("nextRoll01 (spec 0014)", () => {
   test("is pure: same input state yields same value and nextState", () => {
     const a = nextRoll01(42);

@@ -173,6 +173,6 @@ A user opens the preview URL on iPhone Safari portrait, picks two traits, takes 
 - Status: implemented in commit `5b7af49`. No manual play-test is recorded for any **[manual]** criterion, so this stays In progress.
 - Missing unit tests: lobby cover count, rooftop cover count, and cover collected from chunks. The data does meet the first two: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
 - Weak unit test: the miss case checks its results only if the attack happens to miss, and does not check that no kill is reported or that the random state advances: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
-- Random rolls: the spec continues one random stream from the run seed. Combat restarts from the same seed as map generation and repeats its numbers: [ticket 02](../../.scratch/as-built-audit/issues/02-combat-rng-replays-procgen.md).
+- Random rolls: the spec continues one random stream from the run seed. Combat used to restart from the same seed as map generation and repeat its numbers. It now continues from where map generation stopped, fixed in [ticket 02](../../.scratch/as-built-audit/issues/02-combat-rng-replays-procgen.md).
 - Standing on a cover tile gives no protection. Cover counts only between attacker and target.
 - Hit chance for the player was deferred here and added by [spec 0015](0015-player-ranged-weapons.md).
