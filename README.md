@@ -2,9 +2,7 @@
 
 A short tactical roguelike for the browser. You are one civilian in an apartment building during an alien invasion: get out on the first day, survive a last stand on the second. A full run is designed to take 15–25 minutes.
 
-**Work in progress.** A run is playable from start to finish on a phone held in portrait, with placeholder graphics and no sound yet.
-
-> **Known problem:** on a landscape desktop screen, the game currently asks you to rotate to portrait and won't let you play. Use a phone, or your browser's device emulation set to portrait. ([Details](.scratch/as-built-audit/issues/01-desktop-landscape-locked.md))
+**Work in progress.** A run is playable from start to finish on a phone held in portrait, and the game also runs in a desktop browser, with placeholder graphics and no sound yet.
 
 ## How a run works
 

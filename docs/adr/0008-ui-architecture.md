@@ -91,7 +91,8 @@ Built differently, by decision or deferral:
 
 Still the decision, but broken by the code:
 
-- Desktop landscape shows the "Rotate to portrait" overlay and locks input: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
 - Some hit areas are smaller than 44 × 44: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Targeting does not show every option with its cost and hit chance: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Some text is below 14 px, including the HUD, trait descriptions and tile labels: also ticket 07.
+
+Fixed the same day: desktop landscape no longer locks. The overlay needs a landscape screen and a primary pointer that is a finger (`pointer: coarse`), so touchscreen laptops stay playable: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).

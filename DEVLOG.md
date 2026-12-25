@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-25 — The game is playable on a landscape desktop again
+
+Ticket 01 is fixed: the "Rotate to portrait" overlay now appears only when the primary pointer is a finger, so desktop browsers and touchscreen laptops can play. The rule is a tested function in `systems/orientation.ts`. Checking it on an emulated phone turned up a separate bug: after a rotation the canvas keeps its old size, and comes back to portrait at about half size (ticket 13). **Next:** check the rotation on a real iPhone, then triage ticket 13.
+
 ## 2026-12-25 — Moved to Matt Pocock's skills; docs checked against the code
 
 The local agents and slash commands are gone, replaced by the `mattpocock-skills` plugin. The review rules they carried now live in `CODING_STANDARDS.md`. Agents compared every ADR and spec with the code, which produced a glossary, ADR-0012, three specs for features that never had one (0016 to 0018), and as-built notes on older ones. The surprise was how much the documents had been hiding: the game locks itself on a landscape desktop, and combat rolls replay the random numbers that built the map. No game code changed. **Next:** ticket 01 in `.scratch/as-built-audit/`, then the design decisions in ticket 10.

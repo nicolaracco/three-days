@@ -53,4 +53,4 @@ The view follows the protagonist across maps that do not fit. Maps that fit stay
 
 - Status evidence: commit `9272717` records a general end-to-end confirmation of specs 0007 to 0012, made after this change. Nothing records the scrolled-view checks above, so this stays In progress.
 - In a sample of 5,000 seeds, 48% of Day 1 maps were too wide for the screen and 0.5% were too tall. Vertical scrolling is rare and needs a deliberately chosen map to test.
-- The rotate message in landscape desktop browsers is a defect: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
+- The rotate message in landscape desktop browsers was a defect, fixed in [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
