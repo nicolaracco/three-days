@@ -2,7 +2,7 @@
 
 ## 2026-12-25 — A finished run stays finished
 
-Ticket 04 is fixed: after a win, map taps no longer select, stage or move anything behind the overlay. The rules now refuse every action once the run has ended, so the scene is no longer the only guard. The surprise was in the enemy rules: an enemy whose attack is refused walks instead, so `enemyAct` needed its own check. **Next:** ticket 05, the stun countdown that lives in the scene.
+Ticket 04 is fixed: after a win, map taps no longer select, stage or move anything behind the overlay. The rules now refuse every player and enemy action once the run has ended, so the scene is no longer the only guard. The surprise was in the enemy rules: an enemy whose attack is refused walks instead, so `enemyAct` needed its own check. **Next:** ticket 05, the stun countdown that lives in the scene.
 
 ## 2026-12-25 — Player attacks now show whether they hit
 

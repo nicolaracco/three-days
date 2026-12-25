@@ -73,6 +73,6 @@ The game opens on the trait picker and starts a run from there. Refreshing the p
 - Status evidence: no manual check of this combined behaviour is recorded.
 - When reload and medkit are both available, flashbang cannot be reached until one of them is no longer offered: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - When two buttons show, a medkit or reload label in the first slot is still the long form. Whether it fits has not been checked on screen: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
-- Taps are not fully locked after a win: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md).
+- Until 2026-12-25, map taps were not locked after a win: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md), now fixed.
 - The GDD describes a New Run button. Whether to add one is a human decision: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
 - This supersedes the menu step described in [spec 0013](0013-traits.md). The menu had already been removed in commit `9b02f79`.
