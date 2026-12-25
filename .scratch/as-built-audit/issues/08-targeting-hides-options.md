@@ -1,26 +1,35 @@
-# 08: Targeting and the panel hide options from the player
+# 08: Marks, taps and hints go stale
 
-**Status:** needs-info
+**Status:** needs-triage
 **Blocked by:** None
 
-**Question for the maintainer:** should targeting show both attacks per enemy, or only the best one? Settle this before implementing.
-
-**What to build:** during the player turn, every enemy that can be attacked shows its options, AP cost and hit chance, without being selected first (ADR-0008, GDD §12.2).
+**What to build:** what the map and panel show always matches the current state, and a tap outside the map cancels a staged action.
 
 Found by reading the code:
 
-- Halos show the pistol tier but no AP cost.
-- They disappear when the pistol cannot fire, so melee targets go unmarked.
-- An adjacent enemy is rated for the pistol only, so melee's "certain" never appears.
-- Halos stay on screen during the enemy turn, and the Vigilant overlay goes stale while ranged aliens move.
-- With reload, medkit and flashbang all available, flashbang gets no button.
-- Hit-chance labels of enemies on neighbouring tiles in the same row overlap: a label is up to 67 px wide and a tile is 32. The ring colour still shows the tier.
-- A single item button shows no count.
+- Hit-chance marks stay on screen during the enemy turn, and the Vigilant overlay goes stale while ranged aliens move.
 - A tap outside the map does not cancel a staged action (spec 0002).
 - The wasted-flashbang hint stays up when the selection changes (spec 0010).
 
-- [ ] Every attackable enemy is marked, including melee-only targets.
-- [ ] AP cost and hit chance are both visible.
-- [ ] Halos clear when the player turn ends, and the Vigilant overlay follows moving enemies.
-- [ ] Every available item action is reachable, and its count is visible.
+- [ ] Hit-chance marks clear when the player turn ends, and the Vigilant overlay follows moving enemies.
 - [ ] A tap outside the map cancels the staged action, and changing selection clears the hint.
+
+## Moved to spec 0019
+
+Decided with the maintainer on 2026-12-25. The full behaviour is in [spec 0019](../../../docs/specs/0019-weapon-in-hand-and-action-area.md); ADR-0008's amendments record the decision and why.
+
+The protagonist has one weapon in hand and the panel has a permanent action area. That replaces the earlier plan to show both attacks per enemy. It covers these findings from this ticket:
+
+- Hit-chance marks show the pistol tier but no AP cost.
+- They disappear when the pistol cannot fire, so melee targets go unmarked.
+- An adjacent enemy is rated for the pistol only, so melee's "certain" never appears.
+- With reload, medkit and flashbang all available, flashbang gets no button.
+- Hit-chance labels of enemies on neighbouring tiles in the same row overlap: a label is up to 67 px wide and a tile is 32.
+- A single item button shows no count.
+
+And these from ticket 14:
+
+- With any protagonist button showing, "Medkits: 1 · Flashbangs: 1" loses the flashbang count behind it.
+- On Day 2 the HP and AP line also lists the traits, and runs under the button or off the screen.
+- "Stuns adjacent aliens for 1 turn" is long enough to reach Confirm Move. (Calculated, not seen.)
+- "HP 3/3 · AP 3/3 · Stunned" reaches the buttons by a few pixels. (Calculated.)

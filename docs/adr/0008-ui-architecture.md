@@ -89,9 +89,18 @@ Built differently, by decision or deferral:
 - `Phaser.Scale` has no `min` or `max`.
 - There is no audio, so the user-gesture audio unlock does not exist yet. It is required when audio lands.
 
+Changed on 2026-12-25, not built yet ([spec 0019](../specs/0019-weapon-in-hand-and-action-area.md)):
+
+- **Targeting shows one weapon at a time.** The protagonist has one weapon in hand, and the map marks every enemy that weapon can hit, not every weapon's options at once. Two attacks per enemy, each with an AP cost and a hit chance, do not fit around a 32 px tile at 14 px text. Switching is free and never automatic, so the other weapon's hit chances are one tap away, and a weapon's button is highlighted when it has a target. Rejected: stacked abbreviations such as `P2 prob`, which players would have to learn, and letting the game pick the attack, which removes Marksman's choice.
+- **AP cost sits on the weapon's button, not beside each target,** because it is the same for every target.
+- **Hit chance on the map is four pips, not a word.** The word appears in the inspection panel. "Probable" is up to 67 px wide, so neighbouring labels overlap.
+- **Actions live in a permanent area of the panel:** a row of weapons, then a row of reload, items and Confirm, with one line of details above. Chosen on a phone over a single row and a weapon card. Unavailable actions are dimmed and say why when tapped, instead of disappearing.
+- **The first tap on an enemy stages the attack,** as this ADR first said.
+- **The build tag leaves the panel** for the trait picker and the run-end screen, because the buttons fill its corner. It stays exempt from the 14 px minimum.
+
 Still the decision, but broken by the code:
 
-- Targeting does not show every option with its cost and hit chance: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Hit-chance marks and the Vigilant overlay go stale during the enemy turn, and a tap outside the map does not cancel a staged action: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 
 Exception to the 14 px minimum: the build tag in the panel corner is 9 px. It identifies the build for testers, and players never need it.
 

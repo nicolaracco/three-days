@@ -145,7 +145,7 @@ The close-quarters attack of the protagonist and of melee aliens, usable only ag
 _Avoid_: Knife, unarmed
 
 **Pistol**:
-The protagonist's ranged weapon, limited by its rounds. It is carried alongside the improvised melee weapon, with no switching between them.
+The protagonist's ranged weapon, limited by its rounds. It is carried alongside the improvised melee weapon.
 _Avoid_: Gun
 
 **Alien Pistol**:
@@ -227,8 +227,12 @@ The permanent area of the screen that describes the current selection and offers
 _Avoid_: Tooltip, popup, info box
 
 **Targeting**:
-Showing the player's options directly on the map before any choice is made: every reachable tile with its AP cost, and every enemy the pistol can hit with its hit chance.
+Showing the player's options directly on the map before any choice is made: every reachable tile with its AP cost, and every enemy the weapon in hand can hit with its hit chance.
 _Avoid_: Selection, aiming, preview
+
+**Weapon in Hand**:
+The one carried weapon the protagonist attacks with now. The player chooses it; the others stay carried.
+_Avoid_: Equipped weapon, active weapon, selected weapon
 
 **Reachable**:
 Describes a tile the protagonist can move to with the AP left this turn.

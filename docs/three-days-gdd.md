@@ -320,13 +320,13 @@ This section defines what "quality" concretely means. Every claim is testable. I
 
 ### 12.2 Information design
 
-The player always sees, **without searching**: current AP, max AP, current HP, max HP, equipped weapon and ammo, day number, turn number, current objective. None of these are hidden in submenus.
+The player always sees, **without searching**: current AP, max AP, current HP, max HP, weapon in hand and ammo, day number, turn number, current objective. None of these are hidden in submenus.
 
 **Every game-relevant fact is either always-visible on the map or always-visible in the inspection panel for the current selection.** No fact is gated on hover or transient interaction. The same model runs on desktop and iPhone portrait. See ADR-0008 for the mechanism. Concretely:
 
 - **Always-visible glyphs** render on the relevant tile or unit: enemy HP bar and threat-type icon; exit type icon, trait-gate icon, and one-line implication; item icon; cover marker.
 - **Sticky inspection panel** (bottom-anchored on portrait, side on landscape) always shows the current selection's full details. Default selection at the start of every turn is the protagonist. Tap or click a different target to move the selection.
-- **Action targeting projects every valid target's AP cost and qualitative hit-chance simultaneously** when the player enters a move/attack/item-use mode. There is no per-target hover-to-reveal step on either platform. Confirm is explicit (first tap stages, second tap commits).
+- **Action targeting projects every valid option simultaneously:** every reachable tile with its AP cost, and every enemy the weapon in hand can hit with its qualitative hit-chance. Each weapon's AP cost is always visible on its button. There is no per-target hover-to-reveal step on either platform. Confirm is explicit (first tap stages, second tap commits).
 
 ### 12.3 Visual coherence
 
