@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-25 — The stun rule moved out of the scene
+
+Ticket 05 is fixed: skipping a stunned enemy's turn is now part of `enemyAct`, so the game and the headless enemy turn follow the same tested rule. Play is unchanged. The surprise was that "idle" could not stand in for a skipped turn: the loops drop the state of an idle enemy, which would have left it stunned forever, so a skip has its own result. **Next:** ticket 06, a gated exit that can still be staged.
+
 ## 2026-12-25 — A finished run stays finished
 
 Ticket 04 is fixed: after a win, map taps no longer select, stage or move anything behind the overlay. The rules now refuse every player and enemy action once the run has ended, so the scene is no longer the only guard. The surprise was in the enemy rules: an enemy whose attack is refused walks instead, so `enemyAct` needed its own check. **Next:** ticket 05, the stun countdown that lives in the scene.

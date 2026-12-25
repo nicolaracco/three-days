@@ -1908,24 +1908,7 @@ export class RunScene extends Phaser.Scene {
       this.finishEnemyTurn();
       return;
     }
-    const enemy = this.state.enemies[enemyIndex];
-    // Spec 0010: stunned enemies skip their turn entirely. Decrement on
-    // skip so the stun wears off after exactly one enemy phase.
-    if (enemy.stunnedTurns > 0) {
-      this.state = {
-        ...this.state,
-        enemies: this.state.enemies.map((e) =>
-          e.id === enemy.id ? { ...e, stunnedTurns: e.stunnedTurns - 1 } : e,
-        ),
-      };
-      this.refreshEnemySprites();
-      if (this.selection.kind === "enemy" && this.selection.id === enemy.id) {
-        this.refreshPanel();
-      }
-      this.runEnemiesSequentially(enemyIndex + 1);
-      return;
-    }
-    this.tryEnemyAct(enemy.id, enemyIndex);
+    this.tryEnemyAct(this.state.enemies[enemyIndex].id, enemyIndex);
   }
 
   private tryEnemyAct(enemyId: string, enemyIndex: number): void {
@@ -1935,6 +1918,14 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.state = result.state;
+    if (result.kind === "stunned") {
+      this.refreshEnemySprites();
+      if (this.selection.kind === "enemy" && this.selection.id === enemyId) {
+        this.refreshPanel();
+      }
+      this.runEnemiesSequentially(enemyIndex + 1);
+      return;
+    }
     if (result.kind === "moved") {
       this.refreshEnemySprites();
       this.refreshHpBars();

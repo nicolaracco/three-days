@@ -5,9 +5,10 @@
  *   BFS path toward the protagonist, or returns `moved: false`.
  * - `enemyAct` is the **decision** layer (spec 0004+): if the enemy can
  *   attack (adjacent + AP ≥ weapon.apCost), it commits the attack;
- *   otherwise it falls back to `enemyStep`. Returns a tagged-union so
- *   the scene knows whether to play a hit-flash or a move-tween.
- * - `runEnemyTurn` loops `enemyAct` per enemy until each is idle.
+ *   otherwise it falls back to `enemyStep`. A stunned enemy does neither
+ *   and loses its turn (spec 0010). Returns a tagged-union so the scene
+ *   knows whether to play a hit-flash or a move-tween.
+ * - `runEnemyTurn` loops `enemyAct` per enemy until its turn is over.
  */
 
 import { commitAttack } from "./combat";
@@ -38,6 +39,12 @@ export type EnemyActResult =
       from: TilePos;
       to: TilePos;
     }
+  /**
+   * Spec 0010: the enemy lost this turn to stun, and `state` has the stun
+   * counted down. Its turn is over: calling `enemyAct` again for it in the
+   * same enemy turn would let it act.
+   */
+  | { kind: "stunned"; state: RunState; enemyId: string }
   | { kind: "idle"; state: RunState; enemyId: string };
 
 function tilesOfOtherEnemies(state: RunState, exceptId: string): TilePos[] {
@@ -173,18 +180,31 @@ function enemyStepTowardLoS(state: RunState, enemyId: string): EnemyStepResult {
 }
 
 /**
- * Decide and apply one enemy action: attack if adjacent + AP-sufficient,
- * else move one tile, else idle.
+ * Decide and apply one enemy action: skip the turn if stunned, else attack
+ * if adjacent + AP-sufficient, else move one tile, else idle.
  *
  * Returns the new state plus a `kind` discriminator so callers (the scene)
  * can react: animate a hit flash for `"attacked"`, animate a sprite move
- * for `"moved"`, advance to the next enemy for `"idle"`.
+ * for `"moved"`, advance to the next enemy for `"stunned"` and `"idle"`.
  */
 export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
   // Checked here too: a refused attack would otherwise fall back to a move.
   if (state.runEnd !== null) return { kind: "idle", state, enemyId };
   const enemy = state.enemies.find((e) => e.id === enemyId);
   if (!enemy) return { kind: "idle", state, enemyId };
+  // Before the AP check: stun counts down even if the enemy could not act.
+  if (enemy.stunnedTurns > 0) {
+    return {
+      kind: "stunned",
+      state: {
+        ...state,
+        enemies: state.enemies.map((e) =>
+          e.id === enemyId ? { ...e, stunnedTurns: e.stunnedTurns - 1 } : e,
+        ),
+      },
+      enemyId,
+    };
+  }
   if (enemy.currentAP <= 0) return { kind: "idle", state, enemyId };
 
   // Try attack first.
@@ -234,7 +254,7 @@ export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
  * Run every enemy's full turn to completion.
  *
  * For each enemy in order, call `enemyAct` repeatedly until the enemy is
- * idle. Returns the final state. Stops early if the protagonist's HP
+ * idle or stunned. Returns the final state. Stops early if the protagonist's HP
  * drops to 0 — no more enemies should act after the player has died.
  *
  * The scene typically calls `enemyAct` itself in a loop with a per-step
@@ -247,8 +267,8 @@ export function runEnemyTurn(state: RunState): RunState {
     while (true) {
       if (current.protagonist.currentHP <= 0) return current;
       const result = enemyAct(current, enemy.id);
-      if (result.kind === "idle") break;
       current = result.state;
+      if (result.kind === "idle" || result.kind === "stunned") break;
     }
   }
   return current;
