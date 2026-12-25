@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-25 — Buttons and text are big enough for a phone
+
+Ticket 07 is fixed in code: every button responds over its whole area and at least 44x44 px, and all text a player needs is at least 14 px. Two panel buttons now stack instead of sitting side by side, because readable labels do not fit in half the width. The surprise was the map: at 14 px the exit captions ran off the screen and the hit-chance labels covered move costs, so both had to move. Hit-chance labels of neighbouring enemies still overlap, which ticket 08 now covers. **Next:** check it on a real iPhone, then answer the question in ticket 08.
+
 ## 2026-12-25 — The gated exit no longer offers a move it refuses
 
 Ticket 06 is fixed: without Athletic, tapping the fire escape shows its trait gate and nothing else, where it used to offer a Confirm Move button that did nothing. The map, the panel and staging now ask one rule, `planMove`, which is also what `commitMove` enforces. The surprise was a second way into the same bug: on rare maps the shortest path to an ordinary tile crosses the gated exit, and that tile was offered too. **Next:** ticket 07, touch targets that are too small.

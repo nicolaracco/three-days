@@ -14,6 +14,7 @@ Found by reading the code:
 - An adjacent enemy is rated for the pistol only, so melee's "certain" never appears.
 - Halos stay on screen during the enemy turn, and the Vigilant overlay goes stale while ranged aliens move.
 - With reload, medkit and flashbang all available, flashbang gets no button.
+- Hit-chance labels of enemies on neighbouring tiles in the same row overlap: a label is up to 67 px wide and a tile is 32. The ring colour still shows the tier.
 - A single item button shows no count.
 - A tap outside the map does not cancel a staged action (spec 0002).
 - The wasted-flashbang hint stays up when the selection changes (spec 0010).

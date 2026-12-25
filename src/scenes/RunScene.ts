@@ -28,6 +28,7 @@ import { BUILD_SHA } from "../build-info";
 import balance from "../data/balance.json";
 import viewport from "../data/viewport.json";
 import type { Enemy } from "../systems/enemy";
+import { actionButtonRects, touchTarget } from "../systems/button-layout";
 import { commitAttack } from "../systems/combat";
 import { type HitChance, coverBetween, hitChance } from "../systems/cover";
 import {
@@ -65,6 +66,9 @@ const HUD_HEIGHT = viewport.HUD_HEIGHT;
 const PANEL_HEIGHT = viewport.PANEL_HEIGHT;
 const PANEL_Y = viewport.WORKING_HEIGHT - PANEL_HEIGHT;
 const MAP_AREA_HEIGHT = viewport.WORKING_HEIGHT - HUD_HEIGHT - PANEL_HEIGHT;
+
+/** Smallest text the player has to read (ADR-0008). */
+const MIN_FONT_SIZE = `${viewport.MIN_TEXT_SIZE}px`;
 
 /** Per-step delay for both player and enemy tile-by-tile movement (ms). */
 const MOVE_STEP_DELAY_MS = 200;
@@ -120,6 +124,17 @@ const EXIT_TITLE: Record<ExitTile["exitType"], string> = {
   stairwell: "Exit — Stairwell",
   "fire-escape": "Exit — Fire-escape",
 };
+
+/** ADR-0008 — tap area for a button drawn at `width` by `height`. */
+function buttonHitArea(width: number, height: number): Phaser.Geom.Rectangle {
+  const target = touchTarget({ width, height });
+  return new Phaser.Geom.Rectangle(
+    target.x,
+    target.y,
+    target.width,
+    target.height,
+  );
+}
 
 /** Spec 0015 — tier-coded colors for the projected attack halos. */
 const TIER_COLOR: Record<HitChance, number> = {
@@ -191,6 +206,13 @@ interface HpBar {
 const HP_BAR_WIDTH = TILE_SIZE - 8;
 const HP_BAR_HEIGHT = 4;
 const HP_BAR_OFFSET_Y = -8;
+/**
+ * How far each map label reaches into its own tile (px), so it stays clear of
+ * the move cost on the neighbouring tile. An exit caption goes less far, or it
+ * would cover the trait-gate marker.
+ */
+const TIER_LABEL_OVERLAP = 7;
+const EXIT_CAPTION_OVERLAP = 4;
 
 export class RunScene extends Phaser.Scene {
   private state!: RunState;
@@ -368,6 +390,7 @@ export class RunScene extends Phaser.Scene {
   // ----- Static rendering -----
 
   private renderMap(): void {
+    const exits: { tile: ExitTile; pos: TilePos }[] = [];
     for (let row = 0; row < this.state.map.height; row++) {
       for (let col = 0; col < this.state.map.width; col++) {
         const tile = this.state.map.tiles[row][col];
@@ -378,9 +401,13 @@ export class RunScene extends Phaser.Scene {
           .setOrigin(0, 0)
           .setStrokeStyle(1, COLOR.tileBorder);
         if (tile.kind === "exit") {
-          this.renderExitDecorations(tile, { col, row }, px);
+          exits.push({ tile, pos: { col, row } });
         }
       }
+    }
+    // After every tile, or the exit's neighbours would paint over its caption.
+    for (const { tile, pos } of exits) {
+      this.renderExitDecorations(tile, tileToPixel(pos, this.gridCfg));
     }
     // Spec 0014: a low stripe at the bottom of each cover tile reads
     // as "stand behind this." Static — cover positions don't change
@@ -402,25 +429,37 @@ export class RunScene extends Phaser.Scene {
   /**
    * Per spec 0009 + ADR-0008: a trait-gate marker (small filled circle)
    * in the top-left of the tile when gated, and a one-line caption
-   * rendered above the tile in world space (scrollFactor 1, so it
+   * rendered at its top edge in world space (scrollFactor 1, so it
    * tracks the camera per ADR-0011).
    */
   private renderExitDecorations(
     tile: ExitTile,
-    _pos: TilePos,
     px: { x: number; y: number },
   ): void {
     if (tile.traitGate === "athletic") {
       this.add.circle(px.x + 6, px.y + 6, 3, COLOR.exitGateMarker);
     }
     const caption = EXIT_CAPTION[tile.exitType];
-    this.add
-      .text(px.x + TILE_SIZE / 2, px.y - 2, caption, {
+    const label = this.add
+      .text(px.x + TILE_SIZE / 2, px.y + EXIT_CAPTION_OVERLAP, caption, {
         fontFamily: "monospace",
-        fontSize: "10px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.textDim,
+        stroke: COLOR.sceneBg,
+        strokeThickness: 4,
       })
       .setOrigin(0.5, 1);
+    this.keepLabelOnMap(label);
+  }
+
+  /** Shift a centred map label sideways until the camera can show all of it. */
+  private keepLabelOnMap(label: Phaser.GameObjects.Text): void {
+    const { width } = this.state.map;
+    const mapRight = tileToPixel({ col: width, row: 0 }, this.gridCfg).x;
+    // A small map is centred, so the same margin is visible on both sides.
+    const worldRight = mapRight + this.gridCfg.offset.x;
+    const half = label.width / 2;
+    label.setX(Phaser.Math.Clamp(label.x, half, worldRight - half));
   }
 
   private renderEnemies(): void {
@@ -484,28 +523,28 @@ export class RunScene extends Phaser.Scene {
     this.turnIndicatorText = this.add
       .text(8, 4, "", {
         fontFamily: "monospace",
-        fontSize: "13px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
       })
       .setScrollFactor(0);
     this.hpText = this.add
-      .text(8, 22, "", {
+      .text(8, 24, "", {
         fontFamily: "monospace",
-        fontSize: "13px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
       })
       .setScrollFactor(0);
     this.turnText = this.add
-      .text(120, 4, "", {
+      .text(136, 4, "", {
         fontFamily: "monospace",
-        fontSize: "13px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
       })
       .setScrollFactor(0);
     this.apText = this.add
-      .text(120, 22, "", {
+      .text(108, 24, "", {
         fontFamily: "monospace",
-        fontSize: "13px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
       })
       .setScrollFactor(0);
@@ -520,19 +559,14 @@ export class RunScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setInteractive(
-        new Phaser.Geom.Rectangle(
-          -((44 - btnW) / 2),
-          -((44 - btnH) / 2),
-          Math.max(44, btnW),
-          Math.max(44, btnH),
-        ),
+        buttonHitArea(btnW, btnH),
         Phaser.Geom.Rectangle.Contains,
       );
     this.endTurnRect.on("pointerdown", () => this.endTurnAction());
     this.endTurnLabelText = this.add
       .text(btnX + btnW / 2, btnY + btnH / 2, "End Turn", {
         fontFamily: "monospace",
-        fontSize: "14px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
       })
       .setOrigin(0.5, 0.5)
@@ -564,71 +598,28 @@ export class RunScene extends Phaser.Scene {
     this.panelLine1 = this.add
       .text(12, PANEL_Y + 36, "", {
         fontFamily: "monospace",
-        fontSize: "14px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
       })
       .setScrollFactor(0);
     this.panelLine2 = this.add
       .text(12, PANEL_Y + 56, "", {
         fontFamily: "monospace",
-        fontSize: "14px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.textDim,
       })
       .setScrollFactor(0);
 
-    // Two action-area button slots. The primary slot (`actionRect`) is the
-    // existing single 132×36 button; the secondary slot (`actionRect2`)
-    // appears beside it only when two item buttons need to fit. Layout
-    // and visibility are recomputed on every refresh — see
-    // `refreshActionButton`.
-    const btnW = 132;
-    const btnH = 36;
-    const btnX = viewport.WORKING_WIDTH - btnW - 12;
-    const btnY = PANEL_Y + (PANEL_HEIGHT - btnH) / 2;
-    this.actionRect = this.add
-      .rectangle(btnX, btnY, btnW, btnH, COLOR.buttonBg)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setInteractive(
-        new Phaser.Geom.Rectangle(0, 0, btnW, btnH),
-        Phaser.Geom.Rectangle.Contains,
-      )
-      .setVisible(false);
-    this.actionRect.on("pointerdown", () => this.handleActionButton(1));
-    this.actionLabel = this.add
-      .text(btnX + btnW / 2, btnY + btnH / 2, "", {
-        fontFamily: "monospace",
-        fontSize: "16px",
-        color: COLOR.text,
-      })
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0)
-      .setVisible(false);
-    this.actionRect2 = this.add
-      .rectangle(0, btnY, 62, btnH, COLOR.buttonBg)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setInteractive(
-        // Padded hit area — visual is 62×36, hit is 62×44 (≥ ADR-0008 min).
-        new Phaser.Geom.Rectangle(0, -4, 62, 44),
-        Phaser.Geom.Rectangle.Contains,
-      )
-      .setVisible(false);
-    this.actionRect2.on("pointerdown", () => this.handleActionButton(2));
-    this.actionLabel2 = this.add
-      .text(0, btnY + btnH / 2, "", {
-        fontFamily: "monospace",
-        fontSize: "13px",
-        color: COLOR.text,
-      })
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0)
-      .setVisible(false);
+    // Two action-area button slots. The second appears only when two actions
+    // are available. Position and visibility are recomputed on every refresh:
+    // see `refreshActionButton`.
+    [this.actionRect, this.actionLabel] = this.makeActionButton(1);
+    [this.actionRect2, this.actionLabel2] = this.makeActionButton(2);
 
     // Build SHA tag (spec 0008): bottom-right of the panel, anchored at
     // origin (1, 1), screen-fixed so it survives camera scroll under
-    // ADR-0011. Placed below the action button's vertical band so it
-    // never overlaps any of the button's modes.
+    // ADR-0011. Placed below the action buttons so it never overlaps them.
+    // Below the minimum text size on purpose: players never need it.
     this.add
       .text(viewport.WORKING_WIDTH - 6, PANEL_Y + PANEL_HEIGHT - 4, BUILD_SHA, {
         fontFamily: "monospace",
@@ -637,6 +628,33 @@ export class RunScene extends Phaser.Scene {
       })
       .setOrigin(1, 1)
       .setScrollFactor(0);
+  }
+
+  private makeActionButton(
+    slot: 1 | 2,
+  ): [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Text] {
+    const width = viewport.ACTION_BUTTON_WIDTH;
+    const height = viewport.ACTION_BUTTON_HEIGHT;
+    const rect = this.add
+      .rectangle(0, 0, width, height, COLOR.buttonBg)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setInteractive(
+        buttonHitArea(width, height),
+        Phaser.Geom.Rectangle.Contains,
+      )
+      .setVisible(false);
+    rect.on("pointerdown", () => this.handleActionButton(slot));
+    const label = this.add
+      .text(0, 0, "", {
+        fontFamily: "monospace",
+        fontSize: MIN_FONT_SIZE,
+        color: COLOR.text,
+      })
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setVisible(false);
+    return [rect, label];
   }
 
   private renderOrientationOverlay(): void {
@@ -777,12 +795,15 @@ export class RunScene extends Phaser.Scene {
         .setStrokeStyle(2, TIER_COLOR[tier])
         .setFillStyle(0x000000, 0);
       const label = this.add
-        .text(cx, px.y + TILE_SIZE + 1, tier, {
+        .text(cx, px.y + TILE_SIZE - TIER_LABEL_OVERLAP, tier, {
           fontFamily: "monospace",
-          fontSize: "10px",
+          fontSize: MIN_FONT_SIZE,
           color: TIER_COLOR_TEXT[tier],
+          stroke: COLOR.sceneBg,
+          strokeThickness: 4,
         })
         .setOrigin(0.5, 0);
+      this.keepLabelOnMap(label);
       this.attackHalosLayer.add([ring, label]);
     }
   }
@@ -1091,68 +1112,28 @@ export class RunScene extends Phaser.Scene {
     const slots = this.computeActionSlots();
     this.currentActionMode = slots[0]?.mode ?? "hidden";
     this.currentActionMode2 = slots[1]?.mode ?? "hidden";
-    const btnW = 132;
-    const btnH = 36;
-    const baseX = viewport.WORKING_WIDTH - btnW - 12;
-    const btnY = PANEL_Y + (PANEL_HEIGHT - btnH) / 2;
-    if (slots.length === 0) {
-      this.actionRect.setVisible(false);
-      this.actionLabel.setVisible(false);
-      this.actionRect2.setVisible(false);
-      this.actionLabel2.setVisible(false);
-      return;
-    }
-    if (slots.length === 1) {
-      const s = slots[0];
-      this.actionRect
-        .setVisible(true)
-        .setPosition(baseX, btnY)
-        .setSize(btnW, btnH)
-        .setFillStyle(s.fill);
-      this.actionLabel
-        .setVisible(true)
-        .setPosition(baseX + btnW / 2, btnY + btnH / 2)
-        .setText(s.label)
-        .setFontSize("16px")
-        .setColor(COLOR.text);
-      this.actionRect2.setVisible(false);
-      this.actionLabel2.setVisible(false);
-      return;
-    }
-    // Two slots — split the 132 px area into two 62 px buttons with an 8 px gap.
-    const halfW = 62;
-    const gap = 8;
-    const x1 = baseX;
-    const x2 = baseX + halfW + gap;
-    const a = slots[0];
-    const b = slots[1];
-    this.actionRect
-      .setVisible(true)
-      .setPosition(x1, btnY)
-      .setSize(halfW, btnH)
-      .setFillStyle(a.fill);
-    this.actionLabel
-      .setVisible(true)
-      .setPosition(x1 + halfW / 2, btnY + btnH / 2)
-      .setText(a.label)
-      .setFontSize("13px")
-      .setColor(COLOR.text);
-    this.actionRect2
-      .setVisible(true)
-      .setPosition(x2, btnY)
-      .setSize(halfW, btnH)
-      .setFillStyle(b.fill);
-    this.actionLabel2
-      .setVisible(true)
-      .setPosition(x2 + halfW / 2, btnY + btnH / 2)
-      .setText(b.label);
+    const rects = actionButtonRects(slots.length);
+    const buttons = [
+      { rect: this.actionRect, label: this.actionLabel },
+      { rect: this.actionRect2, label: this.actionLabel2 },
+    ];
+    buttons.forEach(({ rect, label }, index) => {
+      const slot = slots[index];
+      const at = rects[index];
+      rect.setVisible(slot !== undefined);
+      label.setVisible(slot !== undefined);
+      if (!slot || !at) return;
+      rect.setPosition(at.x, at.y).setFillStyle(slot.fill);
+      label
+        .setPosition(at.x + at.width / 2, at.y + at.height / 2)
+        .setText(slot.label);
+    });
   }
 
   /**
    * Compute the 0–2 buttons that should be visible in the action area
-   * for the current state. The first slot is the "primary" button at the
-   * existing 132 px position; if a second slot is present, both shrink
-   * to 62 px side-by-side (per spec 0010 layout rule).
+   * for the current state. A label has about 15 characters before it
+   * outgrows its button.
    */
   private computeActionSlots(): ActionSlot[] {
     if (this.state.activeTurn !== "player") return [];
@@ -1191,7 +1172,6 @@ export class RunScene extends Phaser.Scene {
         this.selection.id === this.staged.targetId
       ) {
         // Spec 0015: tier read from the halo + label-below-target.
-        // Button label stays short to fit the 132 px slot.
         return [
           {
             mode: "confirm-pistol",
@@ -1244,9 +1224,7 @@ export class RunScene extends Phaser.Scene {
             this.state.map,
           );
         if (canMelee && canPistol) {
-          // Two-button mode: 62 px slots fit ~8 chars at the 13 px
-          // font picked in `refreshActionButton`. AP cost goes in the
-          // label as a single digit; tier is read from the halo.
+          // The label carries the AP cost; tier is read from the halo.
           slots.push({
             mode: "stage-attack",
             label: `Melee ${balance.ATTACK_AP_COST}`,
@@ -1264,8 +1242,7 @@ export class RunScene extends Phaser.Scene {
             fill: COLOR.buttonBgAttack,
           });
         } else if (canPistol) {
-          // Single-button slot at 132 px / 16 px: drop the tier word —
-          // the projected halo + label-below-target carries it.
+          // No tier word: the projected halo + label-below-target carries it.
           slots.push({
             mode: "stage-pistol",
             label: `Pistol (${pistolCost} AP)`,
@@ -1305,8 +1282,6 @@ export class RunScene extends Phaser.Scene {
       if (canMedkit && slots.length < 2) {
         slots.push({
           mode: "stage-medkit",
-          // Trimmed to fit: "Use Medkit (1 AP)" overflowed the 132 px
-          // single-button slot at 16 px font.
           label:
             slots.length === 0
               ? `Medkit (${balance.USE_ITEM_AP_COST} AP)`
@@ -1945,7 +1920,7 @@ export class RunScene extends Phaser.Scene {
     const text = this.add
       .text(cx, cy, "MISS", {
         fontFamily: "monospace",
-        fontSize: "11px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
         stroke: COLOR.sceneBg,
         strokeThickness: 4,

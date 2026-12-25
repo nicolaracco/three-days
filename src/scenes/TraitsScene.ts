@@ -16,6 +16,9 @@ import { type Trait, type TraitId, loadTraits } from "../systems/trait";
 
 const TRAIT_PICK_LIMIT = 2;
 
+/** Smallest text the player has to read (ADR-0008). */
+const MIN_FONT_SIZE = `${viewport.MIN_TEXT_SIZE}px`;
+
 const COLOR = {
   bg: "#0a0a0a",
   cardBg: 0x111111,
@@ -30,14 +33,14 @@ const COLOR = {
 
 const CARD_X = 14;
 const CARD_W = 332;
-const CARD_H = 64;
+const CARD_H = 82;
 const CARD_GAP = 8;
 const CARDS_TOP = 44;
 
 const COUNTER_Y = CARDS_TOP + 5 * (CARD_H + CARD_GAP) + 8;
 const BUTTON_Y = COUNTER_Y + 32;
 const BUTTON_W = 200;
-const BUTTON_H = 40;
+const BUTTON_H = viewport.MIN_TOUCH_TARGET;
 
 interface CardElements {
   rect: Phaser.GameObjects.Rectangle;
@@ -78,7 +81,7 @@ export class TraitsScene extends Phaser.Scene {
     this.counterText = this.add
       .text(viewport.WORKING_WIDTH / 2, COUNTER_Y, "", {
         fontFamily: "monospace",
-        fontSize: "13px",
+        fontSize: MIN_FONT_SIZE,
         color: COLOR.textDim,
       })
       .setOrigin(0.5, 0);
@@ -121,12 +124,12 @@ export class TraitsScene extends Phaser.Scene {
       .setStrokeStyle(2, COLOR.cardBorder);
     const name = this.add.text(CARD_X + 10, y + 6, trait.name, {
       fontFamily: "monospace",
-      fontSize: "14px",
+      fontSize: MIN_FONT_SIZE,
       color: COLOR.text,
     });
     const desc = this.add.text(CARD_X + 10, y + 26, trait.description, {
       fontFamily: "monospace",
-      fontSize: "11px",
+      fontSize: MIN_FONT_SIZE,
       color: COLOR.textDim,
       wordWrap: { width: CARD_W - 20 },
     });
