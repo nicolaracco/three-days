@@ -106,7 +106,10 @@ export interface RunState {
  */
 export type CommitMoveResult =
   | { ok: true; state: RunState; path: TilePos[] }
-  | { ok: false; reason: "insufficient-ap" | "off-map" | "gated" };
+  | {
+      ok: false;
+      reason: "insufficient-ap" | "off-map" | "gated" | "run-ended";
+    };
 
 /**
  * Build a fresh `RunState` from an explicit `map` and `enemies`.
@@ -247,6 +250,7 @@ export function enemyTiles(state: RunState): TilePos[] {
  * straight line would suggest.
  */
 export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
   const blocked = enemyTiles(state);
   // Off-map?
   if (
@@ -309,9 +313,11 @@ export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
  *
  * The scene calls this once when the player presses End Turn, then runs the
  * enemy turn (e.g. via `runEnemyTurn` from `turn.ts`), then calls this
- * again to hand control back.
+ * again to hand control back. Once the run has ended it returns the input
+ * unchanged.
  */
 export function advanceTurn(state: RunState): RunState {
+  if (state.runEnd !== null) return state;
   if (state.activeTurn === "player") {
     return {
       ...state,
@@ -357,7 +363,12 @@ export type UseItemResult =
   | { ok: true; state: RunState; stunned: number }
   | {
       ok: false;
-      reason: "no-item" | "insufficient-ap" | "at-full-hp" | "trait-blocked";
+      reason:
+        | "no-item"
+        | "insufficient-ap"
+        | "at-full-hp"
+        | "trait-blocked"
+        | "run-ended";
     };
 
 /**
@@ -367,6 +378,7 @@ export type UseItemResult =
  * resolution: at-full-hp use is a no-op rejection, not a wasted item).
  */
 export function useMedkit(state: RunState): UseItemResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
   const p = state.protagonist;
   // Spec 0013: Vigilant cannot heal mid-map. Reject before any other
   // check so the trait's gameplay rule reads as the headline reason.
@@ -401,6 +413,7 @@ export function useMedkit(state: RunState): UseItemResult {
  * spend; the wasted-bang feedback is the scene's concern (spec 0010).
  */
 export function useFlashbang(state: RunState): UseItemResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
   const p = state.protagonist;
   if (p.inventory.flashbang <= 0) return { ok: false, reason: "no-item" };
   if (p.currentAP < balance.USE_ITEM_AP_COST) {
@@ -537,7 +550,7 @@ export type ReloadResult =
   | { ok: true; state: RunState }
   | {
       ok: false;
-      reason: "no-magazines" | "insufficient-ap" | "already-full";
+      reason: "no-magazines" | "insufficient-ap" | "already-full" | "run-ended";
     };
 
 /**
@@ -547,6 +560,7 @@ export type ReloadResult =
  * chamber is already full.
  */
 export function reloadPistol(state: RunState): ReloadResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
   const p = state.protagonist;
   if (p.pistolAmmo >= balance.PISTOL_MAG_SIZE) {
     return { ok: false, reason: "already-full" };

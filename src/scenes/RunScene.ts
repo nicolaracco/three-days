@@ -1355,6 +1355,8 @@ export class RunScene extends Phaser.Scene {
   private handlePointerDown(pointer: Phaser.Input.Pointer): void {
     if (this.isOrientationLocked) return;
     if (this.isAnimating) return;
+    // Not `isInputLocked`: taps during the enemy turn may still inspect.
+    if (this.state.runEnd !== null) return;
     if (this.state.protagonist.currentHP <= 0) return;
     // Reject taps that landed in the screen-space HUD or panel band: these
     // are scrollFactor(0) overlays that obscure whatever map tiles happen

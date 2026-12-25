@@ -43,7 +43,8 @@ type AttackFailure = {
     | "no-weapon"
     | "no-target"
     | "no-line-of-sight"
-    | "no-ammo";
+    | "no-ammo"
+    | "run-ended";
 };
 
 export type AttackResult = { ok: true; damage: number } | AttackFailure;
@@ -91,6 +92,8 @@ export function attackResult(
   state: RunState,
   params: AttackParams,
 ): AttackResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+
   const weapon = getWeapon(params.weaponId);
   if (!weapon) return { ok: false, reason: "no-weapon" };
 

@@ -181,6 +181,8 @@ function enemyStepTowardLoS(state: RunState, enemyId: string): EnemyStepResult {
  * for `"moved"`, advance to the next enemy for `"idle"`.
  */
 export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
+  // Checked here too: a refused attack would otherwise fall back to a move.
+  if (state.runEnd !== null) return { kind: "idle", state, enemyId };
   const enemy = state.enemies.find((e) => e.id === enemyId);
   if (!enemy) return { kind: "idle", state, enemyId };
   if (enemy.currentAP <= 0) return { kind: "idle", state, enemyId };

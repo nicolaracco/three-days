@@ -820,3 +820,66 @@ describe("reloadPistol (spec 0015)", () => {
     expect(result.reason).toBe("already-full");
   });
 });
+
+describe("actions after the run has ended (spec 0011)", () => {
+  const won = { kind: "won", reason: "commander-dead" } as const;
+  const lost = { kind: "lost", reason: "killed" } as const;
+
+  test.each([won, lost])("the protagonist cannot move once %o", (runEnd) => {
+    const state = fixtureState();
+    const { col, row } = state.protagonist.position;
+    const target = { col, row: row - 1 };
+    expect(commitMove(state, target).ok).toBe(true);
+    expect(commitMove({ ...state, runEnd }, target)).toEqual({
+      ok: false,
+      reason: "run-ended",
+    });
+  });
+
+  test("a medkit cannot be used", () => {
+    const base = fixtureState();
+    const state = {
+      ...base,
+      protagonist: { ...base.protagonist, currentHP: 1 },
+    };
+    expect(useMedkit(state).ok).toBe(true);
+    expect(useMedkit({ ...state, runEnd: won })).toEqual({
+      ok: false,
+      reason: "run-ended",
+    });
+  });
+
+  test("a flashbang cannot be used", () => {
+    const base = fixtureState();
+    const state = {
+      ...base,
+      protagonist: {
+        ...base.protagonist,
+        inventory: { medkit: 0, flashbang: 1 },
+      },
+    };
+    expect(useFlashbang(state).ok).toBe(true);
+    expect(useFlashbang({ ...state, runEnd: won })).toEqual({
+      ok: false,
+      reason: "run-ended",
+    });
+  });
+
+  test("the pistol cannot be reloaded", () => {
+    const base = fixtureState();
+    const state = {
+      ...base,
+      protagonist: { ...base.protagonist, pistolAmmo: 0 },
+    };
+    expect(reloadPistol(state).ok).toBe(true);
+    expect(reloadPistol({ ...state, runEnd: won })).toEqual({
+      ok: false,
+      reason: "run-ended",
+    });
+  });
+
+  test("the turn cannot be advanced", () => {
+    const state: RunState = { ...fixtureState(), runEnd: won };
+    expect(advanceTurn(state)).toBe(state);
+  });
+});
