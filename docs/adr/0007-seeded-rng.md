@@ -39,5 +39,6 @@ A run involves randomness in many places: chunk selection and stitching, enemy/i
 **2026-12-25, checked against the code:**
 
 - Randomness takes two forms. Map generation uses the stateful generator from `createRng`. Combat keeps its position in `RunState.rngState` and advances it with the pure `nextRoll01`, so attack reducers stay pure (ADR-0012, spec 0014).
-- Both start from the same seed, so combat replays the numbers that built the map. This is a defect, not part of the decision: [ticket 02](../../.scratch/as-built-audit/issues/02-combat-rng-replays-procgen.md).
+- The two forms share one stream. `createRunState` builds the map from the run seed, then starts `rngState` at the generator's final `state()`, so combat continues after procgen's last draw and never repeats it. Before [ticket 02](../../.scratch/as-built-audit/issues/02-combat-rng-replays-procgen.md) both started from the seed, and combat replayed the numbers that built the map.
+- Because the stream is shared, a change to the number of draws procgen makes also changes the combat rolls of every seed.
 - The seed comes from the clock at the start of a run and is never shown to the player or accepted as input. A run is reproducible in tests and code, but not yet from a bug report.

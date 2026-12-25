@@ -3,7 +3,7 @@ import balance from "../data/balance.json";
 import { loadDay1Enemies } from "./enemy";
 import { loadDay1Map } from "./map";
 import { generateMap } from "./procgen";
-import { createRng } from "./rng";
+import { createRng, nextRoll01 } from "./rng";
 import {
   advanceTurn,
   checkRunEnd,
@@ -76,6 +76,37 @@ describe("createRunState (procgen runtime)", () => {
       expect(state.map.tiles[e.position.row][e.position.col].kind).toBe(
         "floor",
       );
+    }
+  });
+});
+
+describe("combat rolls of a new run (ADR-0007)", () => {
+  function firstCombatRolls(state: RunState, count: number): number[] {
+    const rolls: number[] = [];
+    let rngState = state.rngState;
+    for (let i = 0; i < count; i++) {
+      const roll = nextRoll01(rngState);
+      rolls.push(roll.value);
+      rngState = roll.nextState;
+    }
+    return rolls;
+  }
+
+  test("do not repeat the first draws procgen made from the same seed", () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const procgenRng = createRng(seed);
+      const procgenDraws = Array.from({ length: 5 }, () => procgenRng.next());
+      const combatRolls = firstCombatRolls(createRunState({ seed }), 5);
+      expect(combatRolls.filter((r) => procgenDraws.includes(r))).toEqual([]);
+    }
+  });
+
+  test("are reproduced, along with the map, by the same seed", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const a = createRunState({ seed });
+      const b = createRunState({ seed });
+      expect(a.map).toEqual(b.map);
+      expect(firstCombatRolls(a, 20)).toEqual(firstCombatRolls(b, 20));
     }
   });
 });

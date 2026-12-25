@@ -19,6 +19,8 @@ export interface Rng {
   pickOne<T>(items: readonly T[]): T;
   /** True with the given probability in `[0, 1]`. Edge values short-circuit. */
   roll01(probability: number): boolean;
+  /** Current position in the sequence; `nextRoll01` continues from it. */
+  state(): number;
 }
 
 /**
@@ -77,5 +79,5 @@ export function createRng(seed: number): Rng {
     return next() < probability;
   };
 
-  return { next, intInRange, pickOne, roll01 };
+  return { next, intInRange, pickOne, roll01, state: () => state };
 }

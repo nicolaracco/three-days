@@ -84,7 +84,8 @@ export interface RunState {
   /**
    * Spec 0014 — mulberry32 internal state used by `commitAttack` for
    * hit-chance rolls. Threaded through reducers so attack outcomes are
-   * reproducible from the run's seed. Initialized from `seed`.
+   * reproducible from the run's seed. A procgen run starts it where map
+   * generation stopped (ADR-0007), so combat never repeats those draws.
    */
   rngState: number;
   /** Spec 0011 — `1` for procgen Day-1, `2` after `transitionToDay2`. */
@@ -121,6 +122,11 @@ export function createRunStateFromMap(opts: {
   itemsOnMap?: Item[];
   /** Spec 0013 — selected traits. Defaults to empty (test fixtures). */
   traits?: TraitId[];
+  /**
+   * Where combat rolls start. Defaults to `seed`; a caller that already
+   * drew from `seed` must pass its generator's `state()` instead.
+   */
+  rngState?: number;
 }): RunState {
   const traits = opts.traits ?? [];
   const inventory = startingInventoryForTraits(traits);
@@ -161,7 +167,7 @@ export function createRunStateFromMap(opts: {
     day2MapKey: null,
     runEnd: null,
     traits,
-    rngState: opts.seed >>> 0,
+    rngState: opts.rngState ?? opts.seed >>> 0,
   };
 }
 
@@ -179,8 +185,8 @@ function startingInventoryForTraits(traits: TraitId[]): Inventory {
 
 /**
  * Build a fresh `RunState` for a new run via procgen. Deterministic given
- * the seed: same seed produces the same map and enemy positions. The
- * runtime entry point — used by `RunScene.create`.
+ * the seed: same seed produces the same map, enemy positions and combat
+ * rolls. The runtime entry point — used by `RunScene.create`.
  */
 export function createRunState(opts: {
   seed: number;
@@ -194,6 +200,7 @@ export function createRunState(opts: {
     map,
     enemies,
     traits: opts.traits,
+    rngState: rng.state(),
   });
 }
 

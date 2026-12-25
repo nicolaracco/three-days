@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-25 — Combat rolls no longer replay the map's random numbers
+
+Ticket 02 is fixed: combat now continues the random stream from where map generation stopped, so the first hit roll no longer depends on the map's chunk count. The same seed still gives the same map and the same rolls. The cost of one shared stream is that any future change to procgen's draws also changes the combat rolls of every seed; ADR-0007 records it. **Next:** ticket 03, hit and miss feedback for player attacks.
+
 ## 2026-12-25 — The game is playable on a landscape desktop again
 
 Ticket 01 is fixed: the "Rotate to portrait" overlay now appears only when the primary pointer is a finger, so desktop browsers and touchscreen laptops can play. The rule is a tested function in `systems/orientation.ts`. Checking it on an emulated phone turned up a separate bug: after a rotation the canvas keeps its old size, and comes back to portrait at about half size (ticket 13). **Next:** check the rotation on a real iPhone, then triage ticket 13.
