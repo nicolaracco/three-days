@@ -206,6 +206,6 @@ A user opens the preview URL, lands on the new `TraitsScene` after pressing Star
 - Medkit with Vigilant: the spec keeps the button visible. It has been hidden since commit `f3274a0`.
 - Vigilant overlay: the spec updates it when ranged aliens move. It is redrawn only when the enemy turn ends, so it is out of date during that turn: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Resourceful medkit: the spec has it picked up on the first move. Pickup happens only where a move ends, so the protagonist must leave the start tile and come back.
-- Cards: 332 by 64 px with 14 px names, not about 340 by 84 with 16 px.
+- Cards: 332 by 82 px with names and descriptions at 14 px, not about 340 by 84 with 16 px names and 11 px descriptions: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Marksman stub: superseded by [spec 0015](0015-player-ranged-weapons.md), along with its two criteria.
 - GDD: the spec cites GDD 6.2 for Vigilant and Marksman. That section listed Ex-military and Hardened until version 0.4 (2026-12-25).

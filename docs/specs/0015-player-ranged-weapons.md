@@ -212,3 +212,4 @@ A user opens the preview URL on iPhone Safari portrait, picks Marksman + Resourc
 - Miss feedback: a pistol shot that missed showed the shot line but no miss cue, and a hit lost its flash. Fixed on 2026-12-25, with the check on a real iPhone still open: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
 - Adjacent enemies: the halo rates the pistol shot, so melee's "certain" never appears: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Ring width: 2 px, not 1 px.
+- Text: the HUD and the hit-chance label are 14 px since 2026-12-25: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).

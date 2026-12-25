@@ -34,7 +34,7 @@ The game opens on the trait picker and starts a run from there. Refreshing the p
 
 ### Panel actions
 
-13. As a player, I want melee and pistol offered side by side when both are possible, so that I can choose between them.
+13. As a player, I want melee and pistol offered together when both are possible, so that I can choose between them.
 14. As a player, I want only the attacks I can carry out to be offered, so that a button never leads nowhere.
 15. As a player, I want reload offered first when the pistol is empty, so that I can get back to shooting.
 16. As a player, I want a medkit offered only when I can use one and am hurt, so that I do not waste it.
@@ -49,7 +49,7 @@ The game opens on the trait picker and starts a run from there. Refreshing the p
 - Buttons appear only during the player turn. A staged action replaces all other buttons with its confirm button.
 - With an enemy selected, the panel offers melee when adjacent and pistol when there is line of sight, each only if it can be paid for.
 - With the protagonist selected, the order is reload, medkit, flashbang, and only the first two that are available are shown. Reload is offered only when the pistol is empty and a magazine is left. A medkit is offered only below full HP and never to a Vigilant protagonist.
-- One button uses the full slot. Two buttons split it.
+- Every button is 132 by 44 px. Two buttons stack, so both keep the full width for their labels.
 - Hit chance is shown beside the enemy on the map, not on the button. Commit `f077aad` removed it from the labels because it did not fit.
 
 ## Testing Decisions
@@ -72,7 +72,7 @@ The game opens on the trait picker and starts a run from there. Refreshing the p
 
 - Status evidence: no manual check of this combined behaviour is recorded.
 - When reload and medkit are both available, flashbang cannot be reached until one of them is no longer offered: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
-- When two buttons show, a medkit or reload label in the first slot is still the long form. Whether it fits has not been checked on screen: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
+- Until 2026-12-25, two buttons shared the width of one, and long labels in the first slot did not fit. Now every label fits, measured in Chromium: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Until 2026-12-25, map taps were not locked after a win: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md), now fixed.
 - The GDD describes a New Run button. Whether to add one is a human decision: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
 - This supersedes the menu step described in [spec 0013](0013-traits.md). The menu had already been removed in commit `9b02f79`.

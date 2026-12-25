@@ -1,6 +1,6 @@
 # 07: Buttons and text fall below the touch and legibility minimums
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 **Blocked by:** None
 
 **What to build:** every button has a hit area of at least 44x44 logical px that lines up with what is drawn, and text meets ADR-0008's 14 px body minimum.
@@ -13,7 +13,22 @@ Found by reading the code:
 - With two action buttons, "Medkit (1 AP)" and "Reload (2)" are probably too wide for the first slot.
 - With two action buttons, the first keeps its full-width hit area, so a tap in the gap triggers it.
 
-- [ ] Every hit area is at least 44x44 and covers the whole drawn button.
-- [ ] Text is at least 14 px, or ADR-0008 is amended with the exceptions and why.
-- [ ] Labels fit in one-button and two-button layouts.
+- [x] Every hit area is at least 44x44 and covers the whole drawn button.
+- [x] Text is at least 14 px, or ADR-0008 is amended with the exceptions and why.
+- [x] Labels fit in one-button and two-button layouts.
 - [ ] Manual check on iPhone Safari portrait.
+
+## Comments
+
+**2026-12-25:** Fixed in code. Hit areas and button positions come from `systems/button-layout.ts`, which has unit tests.
+
+- The HUD is 44 px tall instead of 40, so End Turn's full hit area fits inside it. The panel gave up the 4 px, and the map area is still 480 px.
+- Action buttons are 132x44. Two buttons now stack instead of sharing the width: at 14 px, "Medkit (1 AP)" needs 110 px and half a slot was 62. The longest label is 119 px.
+- All text is at least 14 px except the 9 px build tag, an exception recorded in ADR-0008.
+- The larger map labels needed more than a new size. Exit captions are kept inside the map's edges, and both kinds of label have an outline and moved clear of the move costs.
+
+Checked in Chromium: taps near all four corners, in the middle and just outside End Turn and each action button at 390x693, the same for End Turn and the first action button at 1280x800, and two corners of Start at 390x693.
+
+Known limit: hit-chance labels of neighbouring enemies overlap more than before (added to ticket 08). Panel text hidden behind buttons is ticket 14.
+
+Left for a human: check iPhone Safari portrait on the preview URL, then set this to `resolved`.

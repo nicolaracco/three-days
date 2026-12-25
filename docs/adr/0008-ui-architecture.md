@@ -91,8 +91,10 @@ Built differently, by decision or deferral:
 
 Still the decision, but broken by the code:
 
-- Some hit areas are smaller than 44 × 44: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Targeting does not show every option with its cost and hit chance: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
-- Some text is below 14 px, including the HUD, trait descriptions and tile labels: also ticket 07.
 
-Fixed the same day: desktop landscape no longer locks. The overlay needs a landscape screen and a primary pointer that is a finger (`pointer: coarse`), so touchscreen laptops stay playable: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
+Exception to the 14 px minimum: the build tag in the panel corner is 9 px. It identifies the build for testers, and players never need it.
+
+Fixed the same day: hit areas below 44 × 44, and text below 14 px in the HUD, trait descriptions and map labels: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
+
+Also fixed the same day: desktop landscape no longer locks. The overlay needs a landscape screen and a primary pointer that is a finger (`pointer: coarse`), so touchscreen laptops stay playable: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
