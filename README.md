@@ -61,3 +61,7 @@ The project is also an experiment in spec-driven development with coding agents.
 - [Specs](docs/specs/README.md): one per feature
 - [Architecture decisions](docs/adrs/README.md)
 - [Devlog](DEVLOG.md)
+
+## License
+
+[MIT](LICENSE)
