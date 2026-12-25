@@ -813,13 +813,13 @@ export class RunScene extends Phaser.Scene {
     if (this.state.activeTurn !== "player") return;
     if (this.state.protagonist.currentHP <= 0) return;
     const { position, currentAP } = this.state.protagonist;
-    const inRange = reachableTiles(
+    const candidates = reachableTiles(
       position,
       currentAP,
       this.state.map,
       enemyTiles(this.state),
     );
-    for (const tile of inRange) {
+    for (const tile of candidates) {
       const cost = this.moveCost(tile);
       if (cost === null) continue;
       const px = tileToPixel(tile, this.gridCfg);
@@ -840,8 +840,8 @@ export class RunScene extends Phaser.Scene {
   /** AP cost of moving to `tile`, or null when it is not reachable. */
   private moveCost(tile: TilePos): number | null {
     const plan = planMove(this.state, tile);
-    const cost = plan.ok ? plan.path.length - 1 : 0;
-    return cost > 0 ? cost : null;
+    // A zero-cost move is the protagonist's own tile: nowhere to go.
+    return plan.ok && plan.cost > 0 ? plan.cost : null;
   }
 
   private refreshStagedHalo(): void {

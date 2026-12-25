@@ -99,9 +99,12 @@ export interface RunState {
 /** Why a move is refused. */
 export type MoveRefusal = "insufficient-ap" | "off-map" | "gated" | "run-ended";
 
-/** Tagged-union result for `planMove`. `path` is as in `CommitMoveResult`. */
+/**
+ * Tagged-union result for `planMove`. `path` is as in `CommitMoveResult`;
+ * `cost` is the AP the move spends.
+ */
 export type PlanMoveResult =
-  | { ok: true; path: TilePos[] }
+  | { ok: true; path: TilePos[]; cost: number }
   | { ok: false; reason: MoveRefusal };
 
 /**
@@ -109,8 +112,7 @@ export type PlanMoveResult =
  *
  * On success, `path` is the BFS-shortest tile sequence from the
  * protagonist's pre-move position to `target`, inclusive of both
- * endpoints. The scene uses it to animate the move tile-by-tile;
- * its length minus one equals the AP cost spent.
+ * endpoints. The scene uses it to animate the move tile-by-tile.
  */
 export type CommitMoveResult =
   | { ok: true; state: RunState; path: TilePos[] }
@@ -275,7 +277,7 @@ export function planMove(state: RunState, target: TilePos): PlanMoveResult {
   if (path === null) {
     return { ok: false, reason: "off-map" };
   }
-  const cost = path.length - 1;
+  const cost = (path.length - 1) * balance.MOVE_COST_PER_TILE;
   if (cost > state.protagonist.currentAP) {
     return { ok: false, reason: "insufficient-ap" };
   }
@@ -292,7 +294,7 @@ export function planMove(state: RunState, target: TilePos): PlanMoveResult {
       }
     }
   }
-  return { ok: true, path };
+  return { ok: true, path, cost };
 }
 
 /**
@@ -303,8 +305,7 @@ export function planMove(state: RunState, target: TilePos): PlanMoveResult {
 export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
   const plan = planMove(state, target);
   if (!plan.ok) return plan;
-  const { path } = plan;
-  const cost = path.length - 1;
+  const { path, cost } = plan;
   return {
     ok: true,
     state: {

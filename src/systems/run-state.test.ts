@@ -658,6 +658,7 @@ describe("Traits — Athletic gate enforcement (spec 0013)", () => {
         { col, row },
         { col: col + 1, row },
       ],
+      cost: 1,
     });
   });
 });

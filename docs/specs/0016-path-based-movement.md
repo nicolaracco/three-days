@@ -30,7 +30,7 @@ A move costs the AP of the shortest walkable path. The map only offers tiles who
 ## Implementation Decisions
 
 - The path is a breadth-first shortest path over orthogonally adjacent tiles. Floor and exit tiles are walkable; walls and enemy tiles are not.
-- Shown cost is the number of steps times the move cost per tile. The AP charged is the number of steps, so the two agree only while a tile costs 1 AP. A tile that is off the map, blocked or unreachable has infinite cost.
+- The cost of a move is the number of steps times the move cost per tile. The cost shown and the AP charged both come from `planMove`, so they always agree. A tile that is off the map, blocked or unreachable has infinite cost.
 - Reachable tiles are found by taking every tile within the AP radius, then keeping those whose path cost fits the AP left.
 - Confirming a move returns the new run state together with the path, including both ends. The input state is unchanged.
 - The rules resolve the move at once. The scene then plays it back, showing the position and remaining AP for each step.
