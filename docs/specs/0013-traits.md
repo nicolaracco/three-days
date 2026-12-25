@@ -201,7 +201,7 @@ A user opens the preview URL, lands on the new `TraitsScene` after pressing Star
 
 - Status: implemented in commit `15852bd`. No manual play-test is recorded for any **[manual]** criterion, so this stays In progress.
 - Missing unit test: no extra medkit appears without Resourceful: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
-- Gated exit: the spec says a protagonist without Athletic cannot stage a move onto it. A tap within range stages it and shows Confirm Move, which then does nothing: [ticket 06](../../.scratch/as-built-audit/issues/06-gated-exit-can-be-staged.md).
+- Gated exit: a protagonist without Athletic could stage a move onto it, and Confirm Move then did nothing. Fixed in [ticket 06](../../.scratch/as-built-audit/issues/06-gated-exit-can-be-staged.md).
 - Menu: the spec describes a `MenuScene` step. It had already been removed in commit `9b02f79`. See [spec 0018](0018-run-flow-and-panel-actions.md).
 - Medkit with Vigilant: the spec keeps the button visible. It has been hidden since commit `f3274a0`.
 - Vigilant overlay: the spec updates it when ranged aliens move. It is redrawn only when the enemy turn ends, so it is out of date during that turn: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).

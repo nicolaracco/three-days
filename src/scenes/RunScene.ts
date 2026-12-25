@@ -41,7 +41,7 @@ import { type ItemKind, pickupItemAt } from "../systems/item";
 import { hasLoS } from "../systems/los";
 import { getTrait, type TraitId } from "../systems/trait";
 import type { ExitTile } from "../systems/map";
-import { apCostToReach, reachableTiles } from "../systems/movement";
+import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../systems/orientation";
 import {
   type RunState,
@@ -51,6 +51,7 @@ import {
   createRunState,
   enemyTiles,
   pistolApCost,
+  planMove,
   reloadPistol,
   transitionToDay2,
   useFlashbang,
@@ -812,27 +813,16 @@ export class RunScene extends Phaser.Scene {
     if (this.state.activeTurn !== "player") return;
     if (this.state.protagonist.currentHP <= 0) return;
     const { position, currentAP } = this.state.protagonist;
-    const blocked = enemyTiles(this.state);
-    // Spec 0013: filter out Athletic-gated exits when the player lacks
-    // the trait. The reachable overlay should match `commitMove`'s
-    // success surface — gated tiles aren't really walkable for this
-    // run.
-    const hasAthletic = this.state.traits.includes("athletic");
-    const reachable = reachableTiles(
+    const candidates = reachableTiles(
       position,
       currentAP,
       this.state.map,
-      blocked,
-    )
-      .filter((t) => !(t.col === position.col && t.row === position.row))
-      .filter((t) => {
-        if (hasAthletic) return true;
-        const tile = this.state.map.tiles[t.row]?.[t.col];
-        return !(tile && tile.kind === "exit" && tile.traitGate === "athletic");
-      });
-    for (const tile of reachable) {
+      enemyTiles(this.state),
+    );
+    for (const tile of candidates) {
+      const cost = this.moveCost(tile);
+      if (cost === null) continue;
       const px = tileToPixel(tile, this.gridCfg);
-      const cost = apCostToReach(position, tile, this.state.map, blocked);
       const overlay = this.add
         .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.reachable, 0.18)
         .setOrigin(0, 0);
@@ -845,6 +835,13 @@ export class RunScene extends Phaser.Scene {
         .setOrigin(0.5, 0.5);
       this.targetingLayer.add([overlay, label]);
     }
+  }
+
+  /** AP cost of moving to `tile`, or null when it is not reachable. */
+  private moveCost(tile: TilePos): number | null {
+    const plan = planMove(this.state, tile);
+    // A zero-cost move is the protagonist's own tile: nowhere to go.
+    return plan.ok && plan.cost > 0 ? plan.cost : null;
   }
 
   private refreshStagedHalo(): void {
@@ -1062,21 +1059,12 @@ export class RunScene extends Phaser.Scene {
         );
         this.panelLine2.setText(EXIT_CAPTION[tile.exitType]);
       } else if (itemHere) {
-        const cost = apCostToReach(
-          this.state.protagonist.position,
-          this.selection.pos,
-          this.state.map,
-          enemyTiles(this.state),
-        );
-        const reachable =
-          Number.isFinite(cost) &&
-          cost <= this.state.protagonist.currentAP &&
-          cost > 0;
+        const cost = this.moveCost(this.selection.pos);
         this.panelTitle.setText(
           itemHere.kind === "medkit" ? "Item — Medkit" : "Item — Flashbang",
         );
         this.panelLine1.setText(
-          reachable ? `Reachable · cost ${cost} AP` : "Out of range",
+          cost !== null ? `Reachable · cost ${cost} AP` : "Out of range",
         );
         this.panelLine2.setText(
           itemHere.kind === "medkit"
@@ -1085,22 +1073,13 @@ export class RunScene extends Phaser.Scene {
         );
       } else {
         const kind = tile?.kind ?? "—";
-        const cost = apCostToReach(
-          this.state.protagonist.position,
-          this.selection.pos,
-          this.state.map,
-          enemyTiles(this.state),
-        );
-        const reachable =
-          Number.isFinite(cost) &&
-          cost <= this.state.protagonist.currentAP &&
-          cost > 0;
+        const cost = this.moveCost(this.selection.pos);
         this.panelTitle.setText(
           `Tile (${this.selection.pos.col}, ${this.selection.pos.row})`,
         );
         this.panelLine1.setText(`Kind: ${kind}`);
         this.panelLine2.setText(
-          reachable ? `Reachable · cost ${cost} AP` : "Out of range",
+          cost !== null ? `Reachable · cost ${cost} AP` : "Out of range",
         );
       }
     }
@@ -1423,16 +1402,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
 
-    const cost = apCostToReach(
-      protagonist,
-      tile,
-      this.state.map,
-      enemyTiles(this.state),
-    );
-    const reachable =
-      Number.isFinite(cost) && cost <= this.state.protagonist.currentAP;
-
-    if (!reachable) {
+    if (this.moveCost(tile) === null) {
       this.setSelection({ kind: "tile", pos: tile });
       this.clearStaged();
       return;
