@@ -96,6 +96,14 @@ export interface RunState {
   runEnd: RunEnd | null;
 }
 
+/** Why a move is refused. */
+export type MoveRefusal = "insufficient-ap" | "off-map" | "gated" | "run-ended";
+
+/** Tagged-union result for `planMove`. `path` is as in `CommitMoveResult`. */
+export type PlanMoveResult =
+  | { ok: true; path: TilePos[] }
+  | { ok: false; reason: MoveRefusal };
+
 /**
  * Tagged-union result for `commitMove`. Pure functional error handling.
  *
@@ -106,10 +114,7 @@ export interface RunState {
  */
 export type CommitMoveResult =
   | { ok: true; state: RunState; path: TilePos[] }
-  | {
-      ok: false;
-      reason: "insufficient-ap" | "off-map" | "gated" | "run-ended";
-    };
+  | { ok: false; reason: MoveRefusal };
 
 /**
  * Build a fresh `RunState` from an explicit `map` and `enemies`.
@@ -241,15 +246,15 @@ export function enemyTiles(state: RunState): TilePos[] {
 }
 
 /**
- * Move the protagonist to `target`, deducting AP. Returns a new state on
- * success along with the BFS path the protagonist traversed; the input
- * state is left unchanged. Returns a tagged error result on failure.
+ * Decide whether the protagonist can move to `target`, and by which path,
+ * without moving them. The scene uses it to mark, describe and stage only
+ * the moves `commitMove` will accept.
  *
  * Enemy tiles are treated as blocked. Cost is BFS path length, so a
  * detour around an enemy correctly bills more AP than the Manhattan
  * straight line would suggest.
  */
-export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
+export function planMove(state: RunState, target: TilePos): PlanMoveResult {
   if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
   const blocked = enemyTiles(state);
   // Off-map?
@@ -287,6 +292,19 @@ export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
       }
     }
   }
+  return { ok: true, path };
+}
+
+/**
+ * Move the protagonist to `target`, deducting AP. Returns a new state on
+ * success along with the BFS path the protagonist traversed; the input
+ * state is left unchanged. Returns `planMove`'s refusal on failure.
+ */
+export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
+  const plan = planMove(state, target);
+  if (!plan.ok) return plan;
+  const { path } = plan;
+  const cost = path.length - 1;
   return {
     ok: true,
     state: {

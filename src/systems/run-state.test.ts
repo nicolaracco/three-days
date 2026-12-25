@@ -8,6 +8,7 @@ import {
   advanceTurn,
   checkRunEnd,
   commitMove,
+  planMove,
   createRunState,
   createRunStateFromMap,
   pistolApCost,
@@ -626,6 +627,38 @@ describe("Traits — Athletic gate enforcement (spec 0013)", () => {
     };
     const result = commitMove(state, target);
     expect(result.ok).toBe(true);
+  });
+
+  // The scene asks `planMove` before it stages a move, so a refusal here
+  // is what keeps the confirm button away (ticket 06).
+  test("planMove refuses the fire-escape as 'gated' without Athletic", () => {
+    const state = withGatedExitMap([]);
+    const { col, row } = state.protagonist.position;
+    expect(planMove(state, { col: col + 1, row })).toEqual({
+      ok: false,
+      reason: "gated",
+    });
+  });
+
+  test("planMove refuses a tile whose path crosses the gate without Athletic", () => {
+    const state = withGatedExitMap([]);
+    const { col, row } = state.protagonist.position;
+    expect(planMove(state, { col: col + 2, row })).toEqual({
+      ok: false,
+      reason: "gated",
+    });
+  });
+
+  test("planMove offers the fire-escape with Athletic", () => {
+    const state = withGatedExitMap(["athletic"]);
+    const { col, row } = state.protagonist.position;
+    expect(planMove(state, { col: col + 1, row })).toEqual({
+      ok: true,
+      path: [
+        { col, row },
+        { col: col + 1, row },
+      ],
+    });
   });
 });
 

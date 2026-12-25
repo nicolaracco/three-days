@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-25 — The gated exit no longer offers a move it refuses
+
+Ticket 06 is fixed: without Athletic, tapping the fire escape shows its trait gate and nothing else, where it used to offer a Confirm Move button that did nothing. The map, the panel and staging now ask one rule, `planMove`, which is also what `commitMove` enforces. The surprise was a second way into the same bug: on rare maps the shortest path to an ordinary tile crosses the gated exit, and that tile was offered too. **Next:** ticket 07, touch targets that are too small.
+
 ## 2026-12-25 — The stun rule moved out of the scene
 
 Ticket 05 is fixed: skipping a stunned enemy's turn is now part of `enemyAct`, so the game and the headless enemy turn follow the same tested rule. Play is unchanged. The surprise was that "idle" could not stand in for a skipped turn: the loops drop the state of an idle enemy, which would have left it stunned forever, so a skip has its own result. **Next:** ticket 06, a gated exit that can still be staged.
