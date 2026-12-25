@@ -969,6 +969,14 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * A killed enemy has already left `state.enemies`, so `refreshHpBars`
+   * skips it while its sprite is still on screen for the hit flash.
+   */
+  private emptyEnemyHpBar(enemyId: string): void {
+    this.enemyHpBars.get(enemyId)?.fg.setSize(0, HP_BAR_HEIGHT);
+  }
+
   private refreshPanel(): void {
     // Spec 0010: a live transient hint (from a wasted-bang feedback)
     // overrides the selection-derived content for its duration.
@@ -1755,8 +1763,17 @@ export class RunScene extends Phaser.Scene {
         : COLOR.enemyMelee;
       this.flashSprite(targetSprite, restoreColor);
     }
+    this.finishPlayerAttack(targetId, result.killed);
+  }
+
+  /**
+   * Shared tail of both attack commits. Enemy sprites are refreshed only
+   * once the flash ends: doing it earlier would reset the flash and
+   * despawn a killed enemy before the hit is seen.
+   */
+  private finishPlayerAttack(targetId: string, killed: boolean): void {
+    if (killed) this.emptyEnemyHpBar(targetId);
     this.refreshHpBars();
-    this.refreshEnemySprites();
     this.refreshHUD();
     this.refreshPanel();
     this.time.delayedCall(FLASH_MS, () => {
@@ -1806,16 +1823,10 @@ export class RunScene extends Phaser.Scene {
           : COLOR.enemyMelee;
         this.flashSprite(targetSprite, restoreColor);
       }
+    } else if (targetBefore) {
+      this.drawMissFloater(targetBefore.position);
     }
-    this.refreshHpBars();
-    this.refreshEnemySprites();
-    this.refreshHUD();
-    this.refreshPanel();
-    this.time.delayedCall(FLASH_MS, () => {
-      this.isAnimating = false;
-      this.refreshAll();
-      this.checkAndApplyRunEnd();
-    });
+    this.finishPlayerAttack(targetId, result.killed);
   }
 
   private commitStagedReload(): void {
@@ -1938,7 +1949,7 @@ export class RunScene extends Phaser.Scene {
       if (result.hit) {
         this.flashSprite(this.protagonistSprite, COLOR.protagonist);
       } else {
-        this.drawMissFloater();
+        this.drawMissFloater(this.state.protagonist.position);
       }
       // Spec 0012: ranged attackers draw a brief shot-line from
       // shooter to player so it's clear which enemy fired.
@@ -1959,24 +1970,28 @@ export class RunScene extends Phaser.Scene {
   }
 
   /**
-   * Spec 0014 — float a "MISS" text up from the protagonist's tile,
-   * fading and rising over `FLASH_MS`. Drawn in world coordinates so
-   * it tracks the camera.
+   * Float a "MISS" text up from the missed target's tile (spec 0014 for
+   * enemy misses, reused for the player's pistol), fading and rising over
+   * `FLASH_MS`. Drawn in world coordinates so it tracks the camera.
    */
-  private drawMissFloater(): void {
-    const px = tileToPixel(this.state.protagonist.position, this.gridCfg);
+  private drawMissFloater(target: TilePos): void {
+    const px = tileToPixel(target, this.gridCfg);
     const cx = px.x + TILE_SIZE / 2;
-    const cy = px.y + 4;
+    // Start clear of the HP bar, which would otherwise strike through it.
+    const cy = px.y + HP_BAR_OFFSET_Y - 2;
     const text = this.add
       .text(cx, cy, "MISS", {
         fontFamily: "monospace",
         fontSize: "11px",
         color: COLOR.text,
+        stroke: COLOR.sceneBg,
+        strokeThickness: 4,
       })
       .setOrigin(0.5, 1);
     this.tweens.add({
       targets: text,
-      alpha: { from: 1, to: 0 },
+      // Stay near full opacity for most of the short lifetime.
+      alpha: { from: 1, to: 0, ease: "Expo.easeIn" },
       y: { from: cy, to: cy - 12 },
       duration: FLASH_MS,
       onComplete: () => text.destroy(),

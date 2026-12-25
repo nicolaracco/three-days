@@ -209,6 +209,6 @@ A user opens the preview URL on iPhone Safari portrait, picks Marksman + Resourc
 - Missing unit tests: the pistol entry in the weapon data, and AP spent on a pistol miss (the test checks ammo only, and does not force a miss): [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
 - Button labels: the spec puts the hit chance on the pistol buttons. Commit `f077aad` removed it because it did not fit; it now shows only beside the enemy. See [spec 0018](0018-run-flow-and-panel-actions.md).
 - Halos: the spec hides them when the player turn ends. They stay on screen through the enemy turn: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
-- Miss feedback: a pistol shot that misses shows the shot line but no miss cue, and a hit loses its flash: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
+- Miss feedback: a pistol shot that missed showed the shot line but no miss cue, and a hit lost its flash. Fixed on 2026-12-25, with the check on a real iPhone still open: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
 - Adjacent enemies: the halo rates the pistol shot, so melee's "certain" never appears: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Ring width: 2 px, not 1 px.
