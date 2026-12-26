@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — The interface leaves RunScene
+
+Ticket 18 is built: the HUD, inspection panel and overlays are now drawn by files in `ui/`, which are told what to show and report what was tapped. Nothing changes for the player: screenshots of the old and new builds are identical, and so is the result of tapping all over the HUD and panel with the map scrolled. The surprise was a Phaser option that is documented to pin a container's children to the screen and silently does not; only the tap comparison caught it, because the buttons still looked right. A check on desktop and iPhone is still to do. **Next:** the first tickets of spec 0021, moving the rules out of the scene.
+
 ## 2026-12-26 — Source folders that import one way
 
 Ticket 17 is built: the code now sits in `scenes`, `ui`, `systems`, `procgen` and `world`, and each folder imports only from itself or the ones after it. A new test enforces that order, and also the ADR rules that reviewers used to search for by hand. Play is unchanged; only import paths moved. The surprise was a file nobody had placed, `build-info.ts`, which now follows the same rule as `data/`: anyone can import it, and it imports nothing. **Next:** ticket 18, moving the HUD, panel and overlays out of `RunScene`; the first two tickets of spec 0021 are now unblocked too.

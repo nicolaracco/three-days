@@ -35,8 +35,12 @@ export type Selection =
   | { kind: "tile"; pos: TilePos }
   | { kind: "enemy"; id: string };
 
-/** Actions other than attacking and moving. Each has its own button. */
-export type ActionId = "reload" | "medkit" | "flashbang";
+/**
+ * Actions other than attacking and moving, in the order `playerOptions` gives
+ * them. Each has its own button.
+ */
+export const ACTION_IDS = ["reload", "medkit", "flashbang"] as const;
+export type ActionId = (typeof ACTION_IDS)[number];
 
 /** An attack is always made with the weapon in hand. */
 export type StagedAction =
