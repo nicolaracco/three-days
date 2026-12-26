@@ -15,15 +15,15 @@ The first part of a run: an apartment escape on a procedurally assembled map, fi
 _Avoid_: Level 1, act 1
 
 **Day 2**:
-The second and last part of a run: the final stand, fought on a handcrafted map that has an objective and no exits.
+The second and last part of a run: the final stand, fought on a handcrafted map that has no exits.
 _Avoid_: Level 2, act 2, day three
 
 **Objective**:
-The condition that wins the run on Day 2: kill the commander in the Lobby, or survive a set number of turns on the Rooftop. Day 1 has no objective, only exits.
+What the player must do to finish the current day. On Day 1 it is to reach an exit. On Day 2 it wins the run: kill the commander in the Lobby, or survive a set number of turns on the Rooftop.
 _Avoid_: Quest, mission, goal
 
 **Run End**:
-The final outcome of a run: won by completing the objective, or lost when the protagonist dies on either day.
+The final outcome of a run: won by completing the Day 2 objective, or lost when the protagonist dies on either day.
 _Avoid_: Game over, escape
 
 ### Maps
