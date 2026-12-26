@@ -199,3 +199,4 @@ A user opens the preview URL on iPhone Safari portrait. They play a Day-1 procge
 - Input lock: until 2026-12-25, taps on the map could still select, stage and move after a win. Fixed, and the rules now refuse actions too: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md).
 - Inventory on Day 2: the spec says it can be read from the item buttons. A lone button shows no count, and the medkit button is hidden at full HP: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Lobby enemies: changed by [spec 0012](0012-ranged-enemies-los.md).
+- Turn label and objective: superseded on 2026-12-26 by [spec 0020](0020-objective-in-the-hud.md). The HUD shows the day, turn and objective on both days, "Eliminate the commander" reads "Kill the commander", and the End Turn button shows the enemy turn.

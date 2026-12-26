@@ -194,3 +194,4 @@ Tapping an enemy stages the attack. Tapping it again, or Confirm, carries it out
   - A tap on a dimmed action explains it and keeps what was staged.
   - Confirm is red while an attack is staged, as the old Confirm Attack button was.
 - Left to [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md), as agreed: marks stay on the map during the enemy turn. A tap on the panel now clears the flashbang hint, but a tap on the map does not. Both were fixed on 2026-12-26.
+- Objective: moved from the protagonist's detail line to the HUD on 2026-12-26, and the line lists the traits instead: [spec 0020](0020-objective-in-the-hud.md).

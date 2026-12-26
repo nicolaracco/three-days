@@ -1,6 +1,6 @@
 # Spec 0020: The objective in the HUD
 
-**Status:** ready-for-agent
+**Status:** In progress
 **Related ADRs:** ADR-0004, ADR-0008, ADR-0009, ADR-0011
 **Origin:** The maintainer's decision of 2026-12-26, after [spec 0019](0019-weapon-in-hand-and-action-area.md). It settles "Objective, day and weapon" in [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
 
@@ -98,3 +98,8 @@ The row has room because the words "Your turn" leave it. The End Turn button say
 - Rejected: leaving the turn label where it is. That leaves room for about 11 characters.
 - Text widths are calculated at 8.43 px per character. They have not been checked on a phone.
 - When built, spec 0019 gets a dated note, and the item in ticket 10 is ticked.
+
+## As-built notes (2026-12-26)
+
+- Status: built, with the rules covered by unit tests. The flows were driven in Chromium at 360 by 640 px. The manual play-test above, on desktop and iPhone, is still open.
+- Measured in Chromium: the longest text, `D2 T12 Kill the commander`, ends at 220 px. The End Turn button starts at 264.

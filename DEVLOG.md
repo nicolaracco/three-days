@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — The objective is always on screen
+
+Spec 0020 is built: the top row of the HUD shows the day, the turn and the objective on both days, and nothing the player selects or stages hides it. The End Turn button now says when the enemy is acting, which freed the room, and the panel lists the protagonist's traits where the objective used to be. The surprise was how much space was left: the longest text stops 44 px short of the button. **Next:** the manual play-test on desktop and iPhone.
+
 ## 2026-12-26 — Marks, taps and hints no longer go stale
 
 Ticket 08 is fixed in code: hit-chance marks clear when the player ends the turn, the Vigilant overlay follows ranged aliens step by step, a tap outside the map cancels what is staged, and any new selection replaces the wasted-flashbang hint. The surprise was a second bug in that hint: about one time in ten it never went away, because its timer compared itself with a different clock and sometimes lost by a hair. **Next:** a short check on desktop and iPhone, then spec 0020, the objective in the HUD.

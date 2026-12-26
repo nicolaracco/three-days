@@ -17,7 +17,7 @@ import {
   useFlashbang,
   useMedkit,
 } from "./run-state";
-import type { TraitId } from "./trait";
+import { type TraitId, loadTraits } from "./trait";
 
 // The protagonist starts at (5, 7) on the static 11x15 all-floor map.
 const ABOVE: TilePos = { col: 5, row: 6 };
@@ -357,6 +357,69 @@ describe("confirm", () => {
   });
 });
 
+describe("objective", () => {
+  const objective = (state: RunState, view: Partial<PlayerView> = {}) =>
+    playerOptions(state, { ...VIEW, ...view }).objective;
+  const lobby = () => transitionToDay2(run(), "stairwell");
+  const rooftop = (turn: number): RunState => ({
+    ...transitionToDay2(run(), "fire-escape"),
+    turn,
+  });
+
+  test("reach an exit on Day 1, kill the commander in the Lobby", () => {
+    expect(objective(run())).toBe("Reach an exit");
+    expect(objective(lobby())).toBe("Kill the commander");
+  });
+
+  test("the Rooftop counts turns and stops at the goal", () => {
+    expect(objective(rooftop(1))).toBe("Survive 1/8 turns");
+    expect(objective(rooftop(3))).toBe("Survive 3/8 turns");
+    expect(objective(rooftop(8))).toBe("Survive 8/8 turns");
+    expect(objective(rooftop(9))).toBe("Survive 8/8 turns");
+  });
+
+  test("nothing the player selects, stages or taps changes it", () => {
+    const views: Partial<PlayerView>[] = [
+      { selection: { kind: "enemy", id: "a" } },
+      { selection: { kind: "tile", pos: ABOVE } },
+      { staged: { kind: "move", pos: ABOVE } },
+      { staged: { kind: "attack", targetId: "a" } },
+      { staged: { kind: "reload" } },
+      { staged: { kind: "medkit" } },
+      { staged: { kind: "flashbang" } },
+      { refusedAction: "reload" },
+      { refusedAction: "medkit" },
+      { refusedAction: "flashbang" },
+    ];
+    const days: [RunState, string][] = [
+      [run(), "Reach an exit"],
+      [lobby(), "Kill the commander"],
+      [rooftop(3), "Survive 3/8 turns"],
+    ];
+    for (const [day, text] of days) {
+      const state = { ...day, enemies: [alien("a", FAR)] };
+      const penalised: RunState = {
+        ...state,
+        protagonist: {
+          ...state.protagonist,
+          hypochondriacPenaltyThisTurn: true,
+        },
+      };
+      for (const s of [state, penalised, advanceTurn(state)]) {
+        for (const view of [{}, ...views]) {
+          expect(objective(s, view)).toBe(text);
+        }
+      }
+    }
+  });
+
+  test("it leaves room in the HUD for the day and a two-digit turn", () => {
+    for (const state of [run(), lobby(), rooftop(8), rooftop(99)]) {
+      expect(objective(state).length).toBeLessThanOrEqual(23);
+    }
+  });
+});
+
 describe("detail line", () => {
   const detail = (state: RunState, view: Partial<PlayerView> = {}) =>
     playerOptions(state, { ...VIEW, ...view }).detail;
@@ -383,18 +446,18 @@ describe("detail line", () => {
       ],
     });
 
-  test("the objective, with the protagonist selected", () => {
-    expect(detail(run())).toBe("You · Reach an exit");
-    expect(detail(transitionToDay2(run(), "stairwell"))).toBe(
-      "You · Eliminate the commander",
+  test("the traits, with the protagonist selected", () => {
+    expect(detail(run({ traits: ["vigilant", "marksman"] }))).toBe(
+      "You · Vigilant, Marksman",
     );
-    const rooftop = transitionToDay2(run(), "fire-escape");
-    expect(detail({ ...rooftop, turn: 2 })).toBe("You · Survive 2/8 turns");
-    expect(detail({ ...rooftop, turn: 9 })).toBe("You · Survive 8/8 turns");
+    expect(detail(run())).toBe("You");
   });
 
   test("the Hypochondriac penalty, on the turn it is taken", () => {
-    const state = run({ protagonist: { hypochondriacPenaltyThisTurn: true } });
+    const state = run({
+      traits: ["hypochondriac", "marksman"],
+      protagonist: { hypochondriacPenaltyThisTurn: true },
+    });
     expect(detail(state)).toBe("You · Hypochondriac: -1 AP");
   });
 
@@ -549,12 +612,15 @@ describe("detail line", () => {
       expect(lines.some((line) => line.includes(` · ${word} · `))).toBe(true);
     }
 
-    // Every objective, and the penalty that replaces it.
-    const rooftop = transitionToDay2(run(), "fire-escape");
+    // No traits, every pair of traits, and the penalty that replaces them.
+    const traitIds = loadTraits().map((t) => t.id);
+    for (const a of traitIds) {
+      for (const b of traitIds) {
+        if (a !== b) lines.push(detail(run({ traits: [a, b] })));
+      }
+    }
     lines.push(
       detail(run()),
-      detail(transitionToDay2(run(), "stairwell")),
-      detail({ ...rooftop, turn: 8 }),
       detail(run({ protagonist: { hypochondriacPenaltyThisTurn: true } })),
     );
 
