@@ -265,8 +265,8 @@ export class RunScene extends Phaser.Scene {
   private enemySprites: Map<string, Phaser.GameObjects.Shape> = new Map();
   private enemyHpBars: Map<string, HpBar> = new Map();
 
-  private turnIndicatorText!: Phaser.GameObjects.Text;
-  private turnText!: Phaser.GameObjects.Text;
+  private dayTurnText!: Phaser.GameObjects.Text;
+  private objectiveText!: Phaser.GameObjects.Text;
   private apText!: Phaser.GameObjects.Text;
   private hpText!: Phaser.GameObjects.Text;
   private endTurnRect!: Phaser.GameObjects.Rectangle;
@@ -533,11 +533,13 @@ export class RunScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setScrollFactor(0);
 
-    this.turnIndicatorText = this.add
+    // Spec 0020: day and turn, then the objective. `refreshHUD` places the
+    // objective, because the day and turn get wider from turn 10.
+    this.dayTurnText = this.add
       .text(8, 4, "", {
         fontFamily: "monospace",
         fontSize: MIN_FONT_SIZE,
-        color: COLOR.text,
+        color: COLOR.textDim,
       })
       .setScrollFactor(0);
     this.hpText = this.add
@@ -547,8 +549,8 @@ export class RunScene extends Phaser.Scene {
         color: COLOR.text,
       })
       .setScrollFactor(0);
-    this.turnText = this.add
-      .text(136, 4, "", {
+    this.objectiveText = this.add
+      .text(8, 4, "", {
         fontFamily: "monospace",
         fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
@@ -718,7 +720,6 @@ export class RunScene extends Phaser.Scene {
     this.refreshTargeting();
     this.refreshHpBars();
     this.refreshHUD();
-    this.refreshTurnIndicator();
     this.refreshEndTurnVisual();
     this.refreshItems();
     this.refreshEnemySprites();
@@ -892,7 +893,11 @@ export class RunScene extends Phaser.Scene {
   }
 
   private refreshHUD(): void {
-    this.turnText.setText(`T${this.state.turn}`);
+    // The trailing space separates the day and turn from the objective.
+    this.dayTurnText.setText(`D${this.state.currentDay} T${this.state.turn} `);
+    this.objectiveText
+      .setText(this.options().objective)
+      .setX(this.dayTurnText.x + this.dayTurnText.width);
     // Spec 0015: ammo readout colocated with AP. Compact form:
     // "AP 4/4 · P 6/6 M1" — shows current pistol ammo + magazines.
     const p = this.state.protagonist;
@@ -902,27 +907,20 @@ export class RunScene extends Phaser.Scene {
     this.hpText.setText(`HP ${Math.max(0, p.currentHP)}/${p.maxHP}`);
   }
 
-  private refreshTurnIndicator(): void {
-    // Spec 0011: prefix with "D2 · " when on Day 2 so the player can
-    // tell which act they're in at a glance.
-    const prefix = this.state.currentDay === 2 ? "D2 · " : "";
-    if (this.state.activeTurn === "player") {
-      this.turnIndicatorText.setText(`${prefix}Your turn`).setColor(COLOR.text);
-    } else {
-      this.turnIndicatorText
-        .setText(`${prefix}Enemy`)
-        .setColor(COLOR.enemyTurnLabel);
-    }
-  }
-
+  /** Spec 0020: the button also says whose turn it is. */
   private refreshEndTurnVisual(): void {
-    const disabled =
-      this.state.activeTurn === "enemy" ||
-      this.state.protagonist.currentHP <= 0;
+    const isEnemyTurn = this.state.activeTurn === "enemy";
+    const disabled = isEnemyTurn || this.state.protagonist.currentHP <= 0;
     this.endTurnRect.setFillStyle(
       disabled ? COLOR.buttonBgDisabled : COLOR.buttonBg,
     );
-    this.endTurnLabelText.setColor(disabled ? COLOR.textDim : COLOR.text);
+    if (isEnemyTurn) {
+      this.endTurnLabelText.setText("Enemy").setColor(COLOR.enemyTurnLabel);
+    } else {
+      this.endTurnLabelText
+        .setText("End Turn")
+        .setColor(disabled ? COLOR.textDim : COLOR.text);
+    }
   }
 
   private refreshEnemySprites(): void {
@@ -1485,7 +1483,6 @@ export class RunScene extends Phaser.Scene {
     this.state = advanceTurn(this.state);
     this.select({ kind: "protagonist" });
     this.refreshMarks();
-    this.refreshTurnIndicator();
     this.refreshEndTurnVisual();
     this.refreshTargeting();
     this.refreshHUD();

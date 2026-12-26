@@ -1,6 +1,7 @@
 /**
  * What the player is offered right now (spec 0019): the weapons and actions in
- * the panel, the enemies to mark on the map, and the panel's detail line.
+ * the panel, the enemies to mark on the map, and the panel's detail line. Also
+ * the objective in the HUD (spec 0020).
  *
  * Pure functions. No Phaser. The scene draws the result and sends taps back;
  * it decides nothing itself (ADR-0004).
@@ -14,6 +15,7 @@ import type { TilePos } from "./grid";
 import type { ItemKind } from "./item";
 import type { ExitType } from "./map";
 import { type RunState, enemiesInFlashbangReach, moveCost } from "./run-state";
+import { getTrait } from "./trait";
 import { CARRIED_WEAPON_IDS, type CarriedWeaponId, getWeapon } from "./weapon";
 
 export type Selection =
@@ -71,6 +73,8 @@ export interface PlayerOptions {
   actions: ActionOption[];
   canConfirm: boolean;
   marks: Mark[];
+  /** What to do now, for the HUD. Independent of what the player has chosen. */
+  objective: string;
   /** One line about the selection or the staged action. */
   detail: string;
 }
@@ -115,6 +119,7 @@ export function playerOptions(
       state.activeTurn === "player" &&
       state.runEnd === null,
     marks: marksFor(state, state.protagonist.weaponInHand),
+    objective: objective(state),
     detail: detailLine(state, view, actions),
   };
 }
@@ -215,6 +220,23 @@ function apBlocked(currentAP: number, cost: number): string | null {
   return currentAP < cost ? "Not enough AP" : null;
 }
 
+// ----- Objective -----
+// No objective may exceed 23 characters: the HUD's top row fits 30 at 14 px,
+// and the day and a two-digit turn take the first seven.
+
+function objective(state: RunState): string {
+  switch (state.day2MapKey) {
+    case null:
+      return "Reach an exit";
+    case "lobby":
+      return "Kill the commander";
+    case "rooftop": {
+      const goal = balance.ROOFTOP_SURVIVE_TURNS;
+      return `Survive ${Math.min(state.turn, goal)}/${goal} turns`;
+    }
+  }
+}
+
 // ----- Detail line -----
 // No line may exceed 41 characters: that is the panel's width at 14 px.
 
@@ -267,20 +289,8 @@ function protagonistDetail(state: RunState): string {
   if (state.protagonist.hypochondriacPenaltyThisTurn) {
     return `You · Hypochondriac: -${balance.HYPOCHONDRIAC_AP_PENALTY} AP`;
   }
-  return `You · ${objective(state)}`;
-}
-
-function objective(state: RunState): string {
-  switch (state.day2MapKey) {
-    case null:
-      return "Reach an exit";
-    case "lobby":
-      return "Eliminate the commander";
-    case "rooftop": {
-      const goal = balance.ROOFTOP_SURVIVE_TURNS;
-      return `Survive ${Math.min(state.turn, goal)}/${goal} turns`;
-    }
-  }
+  if (state.traits.length === 0) return "You";
+  return `You · ${state.traits.map((id) => getTrait(id).name).join(", ")}`;
 }
 
 function enemyDetail(state: RunState, enemy: Enemy): string {
