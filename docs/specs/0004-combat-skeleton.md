@@ -200,7 +200,7 @@ A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portra
 ## As-built notes (2026-12-25)
 
 - Events: the spec promises Phaser events for its state changes. The code has none; the scene calls the rule functions directly and replaces its state.
-- Hit flash: the spec asks for a 200 ms white flash on an enemy that is hit. From spec 0010 the stun tint reset the colour in the same call, so the flash was not drawn, and a killed enemy always disappeared at once. Fixed on 2026-12-25, with the check on a real iPhone still open: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
+- Hit flash: the spec asks for a 200 ms white flash on an enemy that is hit. From spec 0010 the stun tint reset the colour in the same call, so the flash was not drawn, and a killed enemy always disappeared at once. Fixed on 2026-12-25 and checked on a real iPhone on 2026-12-26: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
 - Death text: the spec names the killer ("Killed by: Melee alien"). [spec 0011](0011-day-chain.md) replaced that text and dropped the killer: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
 - Dead protagonist: the spec says advancing the turn does nothing once the protagonist is dead. The rule function has no such guard; the scene stops the turn instead.
 - Buttons: the spec asks for hit areas of at least 44 by 44. The main action button was 132 by 36 and is 132 by 44 since 2026-12-25: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).

@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — Attack feedback passes on a real phone
+
+Ticket 03 is closed: the maintainer checked hits, kills and misses on desktop and iPhone, and they read clearly. The scene had changed a lot since the fix, so the current build was measured again first, and nothing had regressed. The audio cue that GDD §12.1 also asks for is still missing, so that part of the quality bar is not met yet. **Next:** ticket 10, the design decisions only the maintainer can make.
+
 ## 2026-12-26 — Every exit caption is visible
 
 Ticket 14 is fixed in code: an exit's caption moves below its tile when the HUD or the other exit's caption is in the way. The placement is now a pure function with tests, and 50,000 generated maps have no hidden caption. The surprise was scrolling: on the tallest maps an exit could be fully on screen while its caption had slid under the HUD, so the rule looks at every camera position and not just the first. The maintainer checked it on an iPhone and it works. **Next:** pick the next ticket.
