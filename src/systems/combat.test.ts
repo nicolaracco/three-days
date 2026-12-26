@@ -1,8 +1,8 @@
 import { test, expect, describe } from "bun:test";
 import balance from "../data/balance.json";
 import { type AttackParams, attackResult, commitAttack } from "./combat";
-import { loadDay1Enemies } from "./enemy";
-import { loadDay1Map } from "./map";
+import { loadDay1Enemies } from "../world/enemy";
+import { loadDay1Map } from "../world/map";
 import { advanceTurn, createRunStateFromMap, type RunState } from "./run-state";
 
 /**

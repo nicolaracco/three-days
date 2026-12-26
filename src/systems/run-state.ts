@@ -20,20 +20,20 @@
  */
 
 import balance from "../data/balance.json";
-import { type Enemy, loadDay1Enemies } from "./enemy";
-import type { TilePos } from "./grid";
-import type { Inventory, Item } from "./item";
+import { type Enemy, loadDay1Enemies } from "../world/enemy";
+import type { TilePos } from "../world/grid";
+import type { Inventory, Item } from "../world/item";
 import {
   type Day1Map,
   type Day2MapKey,
   type ExitType,
   loadDay2Map,
-} from "./map";
-import { bfs } from "./pathfind";
-import { generateMap } from "./procgen";
-import { createRng, type Rng } from "./rng";
-import type { TraitId } from "./trait";
-import type { CarriedWeaponId } from "./weapon";
+} from "../world/map";
+import { bfs } from "../world/pathfind";
+import { generateMap } from "../procgen/procgen";
+import { createRng, type Rng } from "../world/rng";
+import type { TraitId } from "../world/trait";
+import type { CarriedWeaponId } from "../world/weapon";
 
 export type ActiveTurn = "player" | "enemy";
 

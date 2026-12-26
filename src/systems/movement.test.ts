@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { loadDay1Map } from "./map";
+import { loadDay1Map } from "../world/map";
 import { apCostToReach, reachableTiles } from "./movement";
 
 const map = loadDay1Map();

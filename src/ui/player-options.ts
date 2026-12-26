@@ -8,15 +8,27 @@
  */
 
 import balance from "../data/balance.json";
-import { type AttackResult, attackApCost, attackResult } from "./combat";
-import type { HitChance } from "./cover";
-import type { Enemy } from "./enemy";
-import type { TilePos } from "./grid";
-import type { ItemKind } from "./item";
-import type { ExitType } from "./map";
-import { type RunState, enemiesInFlashbangReach, moveCost } from "./run-state";
-import { getTrait } from "./trait";
-import { CARRIED_WEAPON_IDS, type CarriedWeaponId, getWeapon } from "./weapon";
+import {
+  type AttackResult,
+  attackApCost,
+  attackResult,
+} from "../systems/combat";
+import type { HitChance } from "../systems/cover";
+import type { Enemy } from "../world/enemy";
+import type { TilePos } from "../world/grid";
+import type { ItemKind } from "../world/item";
+import type { ExitType } from "../world/map";
+import {
+  type RunState,
+  enemiesInFlashbangReach,
+  moveCost,
+} from "../systems/run-state";
+import { getTrait } from "../world/trait";
+import {
+  CARRIED_WEAPON_IDS,
+  type CarriedWeaponId,
+  getWeapon,
+} from "../world/weapon";
 
 export type Selection =
   | { kind: "protagonist" }

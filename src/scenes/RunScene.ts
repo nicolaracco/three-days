@@ -24,12 +24,8 @@
 import Phaser from "phaser";
 import balance from "../data/balance.json";
 import viewport from "../data/viewport.json";
-import type { Enemy } from "../systems/enemy";
-import {
-  type Rect,
-  actionAreaRects,
-  touchTarget,
-} from "../systems/button-layout";
+import type { Enemy } from "../world/enemy";
+import { type Rect, actionAreaRects, touchTarget } from "../ui/button-layout";
 import { commitAttack } from "../systems/combat";
 import type { HitChance } from "../systems/cover";
 import {
@@ -39,14 +35,14 @@ import {
   isInMapArea,
   pixelToTile,
   tileToPixel,
-} from "../systems/grid";
-import { pickupItemAt } from "../systems/item";
-import { hasLoS } from "../systems/los";
-import type { TraitId } from "../systems/trait";
-import type { ExitTile, ExitType } from "../systems/map";
-import { cameraBounds, exitCaptionRects, mapGrid } from "../systems/map-view";
+} from "../world/grid";
+import { pickupItemAt } from "../world/item";
+import { hasLoS } from "../world/los";
+import type { TraitId } from "../world/trait";
+import type { ExitTile, ExitType } from "../world/map";
+import { cameraBounds, exitCaptionRects, mapGrid } from "../ui/map-view";
 import { reachableTiles } from "../systems/movement";
-import { isRotationRequired } from "../systems/orientation";
+import { isRotationRequired } from "../ui/orientation";
 import {
   type ActionId,
   type ActionOption,
@@ -55,7 +51,7 @@ import {
   type StagedAction,
   type WeaponOption,
   playerOptions,
-} from "../systems/player-options";
+} from "../ui/player-options";
 import {
   type RunState,
   advanceTurn,
@@ -75,7 +71,7 @@ import {
   CARRIED_WEAPON_IDS,
   type CarriedWeaponId,
   getWeapon,
-} from "../systems/weapon";
+} from "../world/weapon";
 import { addBuildTag } from "./build-tag";
 
 const TILE_SIZE = viewport.TILE_SIZE;

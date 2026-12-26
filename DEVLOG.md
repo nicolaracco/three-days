@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — Source folders that import one way
+
+Ticket 17 is built: the code now sits in `scenes`, `ui`, `systems`, `procgen` and `world`, and each folder imports only from itself or the ones after it. A new test enforces that order, and also the ADR rules that reviewers used to search for by hand. Play is unchanged; only import paths moved. The surprise was a file nobody had placed, `build-info.ts`, which now follows the same rule as `data/`: anyone can import it, and it imports nothing. **Next:** ticket 18, moving the HUD, panel and overlays out of `RunScene`; the first two tickets of spec 0021 are now unblocked too.
+
 ## 2026-12-26 — A plan for getting the rules out of the scene
 
 An architecture review found six places to improve, and the maintainer settled how to handle each. The main one: the rules will work out a whole action or enemy turn at once, and the scene will only play the result back (ADR-0013). The review also led to one change in play, reloading a pistol that still has rounds, which will lose them. The surprise was a setting that does nothing: the commander's HP in `balance.json` is read only by tests (ticket 20). Nothing is built yet. **Next:** a spec for the rules that leave the scene, then one for map questions and search, which comes before the Day 1 generation spec. Map drawing waits until ticket 18 is built.

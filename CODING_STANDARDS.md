@@ -7,9 +7,10 @@ Read at review time. `/code-review` grades a diff against this file on its Stand
 - **ADRs bind.** For each ADR in `docs/adr/` that touches the changed area, run its Verification checks against the diff. Read its Amendments first.
 - **Rules live in `systems/`.** Scenes render state and route input. A rule that exists only in a scene is a violation (ADR-0004).
 - **State is immutable.** Rules are functions that return a new `RunState` or a tagged failure (ADR-0012).
-- **Phaser stays out of `systems/`.** An exception carries a comment saying why.
-- **Randomness is seeded.** Game logic draws from `systems/rng.ts` (ADR-0007).
-- **Coordinates name their space.** Signatures use `TilePos` or `PixelPos`, and conversion goes through `systems/grid.ts` (ADR-0005).
+- **Folders import one way:** `scenes` → `ui` → `systems` → `procgen` → `world`. A file imports only from its own folder or one further along. `data/` can be imported by any of them and imports nothing. `src/architecture.test.ts` checks this and the ADR rules a search can find (ADR-0004).
+- **Phaser stays out of `systems/`, `procgen/` and `world/`.** An exception carries a `//` comment on the import saying why.
+- **Randomness is seeded.** Game logic draws from `world/rng.ts` (ADR-0007).
+- **Coordinates name their space.** Signatures use `TilePos` or `PixelPos`, and conversion goes through `world/grid.ts` (ADR-0005).
 - **A decision that is hard to reverse, surprising and a real trade-off needs an ADR first.** Smaller conventions are added to this file. Neither is set by precedent in code.
 
 ## Code

@@ -53,8 +53,8 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - **TypeScript strict + Bun + Phaser 3 + Vite (no Node, no pnpm; `typescript` devDep stays for `tsc --noEmit`)** — ADR-0001
 - **No state framework: `RunState` is an immutable value advanced by pure functions** — ADR-0002, ADR-0012
 - **Client-only architecture: no backend / LLM / telemetry; LocalStorage for run history only, no mid-run save** — ADR-0003
-- **Layered architecture: rules in `systems/`, Phaser in `scenes/`, constants in `data/`** — ADR-0004
-- **Tile vs pixel coordinates, conversion in `systems/grid.ts`** — ADR-0005
+- **Layered architecture, imports go one way: `scenes` → `ui` → `systems` → `procgen` → `world`; constants in `data/`; Phaser only in `scenes/` and `ui/`** — ADR-0004
+- **Tile vs pixel coordinates, conversion in `world/grid.ts`** — ADR-0005
 - **Placeholder art (currently Phaser shapes), real art on Day 7** — ADR-0006
 - **Seeded RNG everywhere, no `Math.random()` in game logic** — ADR-0007
 - **Playable on desktop landscape AND iPhone portrait; pointer events; no hover dependency — always-visible glyphs + sticky inspection panel + targeting projects all costs at once** — ADR-0008
@@ -104,12 +104,13 @@ Once per build day, **play the entire run end-to-end at least once** on the late
 - `src/main.ts` — Phaser bootstrap. Scenes run `BootScene` → `TraitsScene` → `RunScene`.
 - `src/scenes/RunScene.ts` — all in-run rendering, HUD, panel, overlays and input.
 - `src/systems/run-state.ts` — `RunState` and most of its rules. `turn.ts` has enemy behaviour, `combat.ts` attacks, `cover.ts` hit chance.
-- `src/systems/player-options.ts` — what the player is offered now: weapons, actions and why they are blocked, marked enemies, the panel's detail line. `button-layout.ts` places the buttons.
-- `src/systems/procgen.ts`, `chunk.ts` — Day 1 map generation. Chunks are JSON in `src/data/chunks/`.
-- `src/systems/map-view.ts` — where the map, the camera bounds and the exit captions sit on screen.
-- `src/systems/map.ts`, `src/data/day2/` — map types and the handcrafted Day 2 maps, which reuse the `Day1Map` type.
+- `src/ui/player-options.ts` — what the player is offered now: weapons, actions and why they are blocked, marked enemies, the panel's detail line. `button-layout.ts` places the buttons.
+- `src/procgen/procgen.ts`, `chunk.ts` — Day 1 map generation. Chunks are JSON in `src/data/chunks/`.
+- `src/ui/map-view.ts` — where the map, the camera bounds and the exit captions sit on screen.
+- `src/world/map.ts`, `src/data/day2/` — map types and the handcrafted Day 2 maps, which reuse the `Day1Map` type.
 - `src/data/balance.json` — AP costs, HP and other tunables. `viewport.json` has the working resolution and tile size.
-- `src/procgen/`, `src/ui/` — empty until `.scratch/as-built-audit/issues/17-one-way-source-folders.md` is built.
+- `src/world/` — what exists and its geometry: grid, map, items, enemies, weapons, traits, line of sight, pathfinding, RNG.
+- `src/architecture.test.ts` — fails on an import against the folder order, and on the ADR rules a search can check.
 - `.githooks/pre-commit` — runs typecheck, lint and tests, and blocks the commit if one fails. `bun install` turns it on.
 
 ## What "done" looks like

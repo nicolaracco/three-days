@@ -1,9 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { attackResult } from "./combat";
-import type { Enemy } from "./enemy";
-import type { TilePos } from "./grid";
-import { type Day1Map, type Tile, loadDay1Map, loadDay2Map } from "./map";
-import { openTilePairs } from "./open-tile-pairs";
+import { attackResult } from "../systems/combat";
+import type { Enemy } from "../world/enemy";
+import type { TilePos } from "../world/grid";
+import {
+  type Day1Map,
+  type Tile,
+  loadDay1Map,
+  loadDay2Map,
+} from "../world/map";
+import { openTilePairs } from "../world/open-tile-pairs";
 import {
   type ActionId,
   type PlayerView,
@@ -18,8 +23,8 @@ import {
   transitionToDay2,
   useFlashbang,
   useMedkit,
-} from "./run-state";
-import { type TraitId, loadTraits } from "./trait";
+} from "../systems/run-state";
+import { type TraitId, loadTraits } from "../world/trait";
 
 // The protagonist starts at (5, 7) on the static 11x15 all-floor map.
 const ABOVE: TilePos = { col: 5, row: 6 };

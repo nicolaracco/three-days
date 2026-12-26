@@ -50,10 +50,10 @@ LocalStorage is read and written from a single module (planned: `systems/run-his
 
 ## Verification
 
-- No `fetch` / `XMLHttpRequest` / `WebSocket` calls in the codebase except to bundled static asset URLs.
+- No `fetch` / `XMLHttpRequest` / `WebSocket` calls in the codebase. `src/architecture.test.ts` fails on any; a call to a bundled static asset URL would need an exception there.
 - No environment variables or runtime config that imply a server.
 - Build output is fully self-contained: index.html + bundled JS + static assets.
-- `rg localStorage src/` returns nothing until run history is built, and then only the one run-history module.
+- `src/architecture.test.ts` fails on `localStorage` until run history is built. After that it allows only the one run-history module.
 - The codebase contains no save-game serializer for active run state.
 
 ## Amendments

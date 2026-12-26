@@ -24,9 +24,9 @@ import hallwayH from "../data/chunks/hallway-h.json";
 import interiorA from "../data/chunks/interior-room-a.json";
 import interiorB from "../data/chunks/interior-room-b.json";
 import interiorC from "../data/chunks/interior-room-c.json";
-import type { TilePos } from "./grid";
-import type { ItemKind } from "./item";
-import type { FloorTile, WallTile } from "./map";
+import type { TilePos } from "../world/grid";
+import type { ItemKind } from "../world/item";
+import type { FloorTile, WallTile } from "../world/map";
 
 export interface DoorTile {
   kind: "door";

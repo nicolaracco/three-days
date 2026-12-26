@@ -288,11 +288,14 @@ Asset generation and integration is allocated across Day 6 (audio + UI) and Day 
 src/
 ├── main.ts              entry point, Phaser game config
 ├── scenes/              Phaser scenes (Boot, Traits, Run)
-├── systems/             combat, AP, line-of-sight, exit detection, feedback
+├── ui/                  what the player is shown and where it sits on screen
+├── systems/             the rules of a turn: run state, combat, enemy turns, cover, movement
 ├── procgen/             chunk loader, stitching, enemy placement, validation
-├── data/                JSON: traits, weapons, chunks, balance, names
-└── ui/                  HUD, menus, dialog rendering
+├── world/               grid, map, items, enemies, weapons, traits, line of sight, pathfinding, RNG
+└── data/                JSON: traits, weapons, chunks, balance, names
 ```
+
+From `scenes/` down to `world/`, a folder imports only from itself and the ones below it. Any of them can import `data/` (ADR-0004).
 
 ### 11.3 Agentic workflow setup
 

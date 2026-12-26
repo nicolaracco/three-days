@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { Rect, Size } from "./button-layout";
-import type { TilePos } from "./grid";
-import type { Day1Map, ExitType, Tile } from "./map";
+import type { TilePos } from "../world/grid";
+import type { Day1Map, ExitType, Tile } from "../world/map";
 import { exitCaptionRects } from "./map-view";
-import { generateMap } from "./procgen";
-import { createRng } from "./rng";
+import { generateMap } from "../procgen/procgen";
+import { createRng } from "../world/rng";
 
 /** What the two captions measure in the browser, outline included. */
 const CAPTION_SIZE: Record<ExitType, Size> = {

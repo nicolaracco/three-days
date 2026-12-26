@@ -11,9 +11,9 @@ A run involves randomness in many places: chunk selection and stitching, enemy/i
 
 ## Decision
 
-- All randomness in game logic flows through a seeded RNG in `systems/rng.ts`.
+- All randomness in game logic flows through a seeded RNG in `world/rng.ts`.
 - Every `RunState` carries the seed it was created from.
-- `Math.random()` is **forbidden** in `systems/`, `procgen/`, `scenes/`, and `ui/` for any decision that affects gameplay.
+- `Math.random()` is **forbidden** in `systems/`, `world/`, `procgen/`, `scenes/`, and `ui/` for any decision that affects gameplay.
 - Cosmetic randomness (e.g. footstep variation that doesn't gate logic) may use `Math.random()` if it is genuinely orthogonal to game state — but the default answer is "use the seeded RNG anyway."
 
 ## Alternatives considered
@@ -30,8 +30,8 @@ A run involves randomness in many places: chunk selection and stitching, enemy/i
 
 ## Verification
 
-- `rg "Math\\.random" src/` returns no results in `systems/`, `procgen/`, `scenes/`, or `ui/`.
-- `systems/rng.ts` exports a typed RNG factory and the gameplay primitives (`pickOne`, `roll01`, `intInRange`, `nextRoll01`).
+- `src/architecture.test.ts` fails on `Math.random` anywhere in `src/`. A cosmetic use that this ADR allows would need an exception there.
+- `world/rng.ts` exports a typed RNG factory and the gameplay primitives (`pickOne`, `roll01`, `intInRange`, `nextRoll01`).
 - `RunState` includes a `seed: number` field set at creation and never reassigned.
 
 ## Amendments

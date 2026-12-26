@@ -1,6 +1,6 @@
 # 17: Source folders that import one way
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** None
 
 Decided in [ticket 11](11-empty-ui-and-procgen-layers.md); the rule is in the amendments of [ADR-0004](../../../docs/adr/0004-layered-architecture.md).
@@ -45,15 +45,24 @@ The order is `scenes` → `ui` → `systems` → `procgen` → `world`. A file i
   | 0008 | `mouse*` and `touch*` event names |
 
 **Acceptance criteria:**
-- [ ] Every module is in the folder listed above, with its test beside it, and git records the moves as renames.
-- [ ] The architecture test passes, and fails when an upward import is added on purpose, type-only imports included.
-- [ ] It also fails for each ADR rule above when a violation is added on purpose.
-- [ ] The Verification sections of those ADRs name the test instead of the search it replaces. Checks that need judgement stay: annotated `{ x, y }` values (0005), hover handlers (0008) and `setScrollFactor` (0011).
-- [ ] The `.gitkeep` files in `procgen/` and `ui/` are gone.
-- [ ] Paths are updated in CLAUDE.md, CODING_STANDARDS.md, GDD §11.2 and the ADRs. The coding standards state the import rule, and that Phaser also stays out of `world/` and `procgen/`. `Done` specs and resolved tickets keep their old paths.
-- [ ] Typecheck, lint, tests and the production build pass, with the same tests as before plus the new one.
-- [ ] The game starts and a run can be played into Day 2.
+- [x] Every module is in the folder listed above, with its test beside it, and git records the moves as renames.
+- [x] The architecture test passes, and fails when an upward import is added on purpose, type-only imports included.
+- [x] It also fails for each ADR rule above when a violation is added on purpose.
+- [x] The Verification sections of those ADRs name the test instead of the search it replaces. Checks that need judgement stay: annotated `{ x, y }` values (0005), hover handlers (0008) and `setScrollFactor` (0011).
+- [x] The `.gitkeep` files in `procgen/` and `ui/` are gone.
+- [x] Paths are updated in CLAUDE.md, CODING_STANDARDS.md, GDD §11.2 and the ADRs. The coding standards state the import rule, and that Phaser also stays out of `world/` and `procgen/`. `Done` specs and resolved tickets keep their old paths.
+- [x] Typecheck, lint, tests and the production build pass, with the same tests as before plus the new one.
+- [x] The game starts and a run can be played into Day 2.
 
 **Out of scope:**
 - Splitting, merging or renaming modules, even large ones such as run-state.
 - Moving code out of `RunScene` (ticket 18).
+
+---
+
+**2026-12-26:** Built. `src/architecture.test.ts` holds the import order and the ADR rules.
+
+- `src/build-info.ts` is a root module that the table does not place. It follows the rule for `data/`: any folder can import it, and it imports nothing.
+- The test does not scan itself, because its examples break the rules on purpose. Each violation was also added to a real file, and the test failed every time.
+- A comment that allows a Phaser import must be a `//` comment on the import's line or the line above. A file header does not count, since most say "No Phaser".
+- Played in Chromium at 390x844 on the dev server, by taps only: from the trait picker through the stairwell into the Lobby, then one enemy turn, with no console errors.

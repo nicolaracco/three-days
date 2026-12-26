@@ -25,7 +25,7 @@ The toolchain is consolidated under Bun (ADR-0001), so the test runner choice th
 | Layer (ADR-0004) | Test type | Tooling |
 |---|---|---|
 | `data/` | Schema/shape tests on JSON loads | `bun test`, no Phaser |
-| `systems/` | Pure unit tests | `bun test`, no Phaser |
+| `world/`, `systems/` | Pure unit tests | `bun test`, no Phaser |
 | `procgen/` | Property tests where useful (e.g. "every generated map has ≥ 2 reachable exits"); unit tests otherwise | `bun test`, seeded RNG |
 | `scenes/` | Minimal — only when scene logic can't be hoisted to `systems/`. Use a hand-rolled `Scene` stub or `Phaser.HEADLESS`. | `bun test` with manual mocks |
 | `ui/` | Event-emission tests (UI dispatches the right event for the right input) | `bun test` with hand-rolled stubs |
@@ -48,7 +48,7 @@ If the change is pure logic with no §12 surface (e.g. pathfinding cost computat
 "Everything tested" does **not** mean "every line has a unit test." It means:
 
 - Every spec acceptance criterion has either an automated test **or** a recorded manual play-test in the spec's Test plan.
-- Every game-logic decision (`systems/`, `procgen/`) has automated tests.
+- Every game-logic decision (`world/`, `systems/`, `procgen/`) has automated tests.
 - Every §12 sub-bar has a recorded manual play-test procedure that's run before merge.
 - A criterion that is *only* manual must say so explicitly in the spec — it cannot be silently uncovered.
 
@@ -93,7 +93,7 @@ Coverage targets are not a quality gate. A 100%-covered implementation that does
 
 **2026-12-25, checked against the code:**
 
-- The `procgen/` row applies to `systems/procgen.ts` and `systems/chunk.ts`. The `ui/` row has nothing to apply to, since UI code lives in `RunScene` (ADR-0004).
+- The `ui/` row describes event tests that do not apply. The modules in `ui/` are pure functions with unit tests, and the drawing code is still in `RunScene` (ADR-0004).
 - UI does not dispatch events (ADR-0012), so there are no event-emission tests. No scene has automated tests.
 
 **2026-12-26:** `.githooks/pre-commit` runs typecheck, lint and tests before every commit. The preview build stays the gate for deploys (ADR-0010), but it reports only after a push and does not block a merge. `bun install` turns the hook on for the clone and all its worktrees. It replaces an editor hook that missed files edited from the shell.
