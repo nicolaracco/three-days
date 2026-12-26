@@ -95,3 +95,5 @@ Coverage targets are not a quality gate. A 100%-covered implementation that does
 
 - The `procgen/` row applies to `systems/procgen.ts` and `systems/chunk.ts`. The `ui/` row has nothing to apply to, since UI code lives in `RunScene` (ADR-0004).
 - UI does not dispatch events (ADR-0012), so there are no event-emission tests. No scene has automated tests.
+
+**2026-12-26:** `.githooks/pre-commit` runs typecheck, lint and tests before every commit. The preview build stays the gate for deploys (ADR-0010), but it reports only after a push and does not block a merge. `bun install` turns the hook on for the clone and all its worktrees. It replaces an editor hook that missed files edited from the shell.

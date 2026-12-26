@@ -1,6 +1,6 @@
 # CLAUDE.md — Three Days
 
-This file is loaded at the start of every Claude Code session. It is the **operational** layer: code style, commands, hard rules, and pointers. Design lives in the GDD; architecture lives in ADRs; per-feature contracts live in specs.
+This file is loaded at the start of every Claude Code session. It is the **operational** layer: commands, workflow, hard rules, and pointers. Design lives in the GDD; architecture lives in ADRs; per-feature contracts live in specs.
 
 ## What this project is
 
@@ -17,7 +17,7 @@ This project simultaneously serves a learning agenda and a commercial quality ba
 | Why is the architecture this way? | [`docs/adr/`](docs/adr/README.md) |
 | What was feature X asked to do? | [`docs/specs/`](docs/specs/README.md) |
 | What is broken or undecided? | [`.scratch/`](.scratch/), one folder per effort |
-| What does review check? | [`CODING_STANDARDS.md`](CODING_STANDARDS.md) |
+| How should code be written, what is out of scope, what does review check? | [`CODING_STANDARDS.md`](CODING_STANDARDS.md) |
 | What happened, day by day? | [`DEVLOG.md`](DEVLOG.md) |
 
 ## Workflow
@@ -75,24 +75,6 @@ Phaser 3, Vite, and TypeScript APIs evolve. Before writing non-trivial code agai
 - `bun test` — run unit tests (Bun's built-in runner)
 - `bun run lint` — lint and format check
 
-## Code style
-
-- Strict TypeScript. No `any` without a justifying comment. Prefer `unknown` + narrowing.
-- Plain functions and data over classes when classes don't earn their weight.
-- Phaser scenes are classes (Phaser requires it). Game logic is functions where possible. Composition over Scene inheritance.
-- Tagged unions for variant data (`type Tile = FloorTile | WallTile | ExitTile`). Avoid class hierarchies for plain data.
-- Constants live in `data/*.json`, not inline. If you're typing a number into systems code, ask whether it should be JSON.
-- Vocabulary follows `GLOSSARY.md`.
-- Tests live next to systems: `systems/foo.ts` ↔ `systems/foo.test.ts`.
-
-## What NOT to build
-
-- No backend, no runtime LLM, no telemetry, no multiplayer scaffolding, no account systems.
-- No procedural narrative, no dialogue tree, no quest engine.
-- No tutorial pop-ups. Onboarding is implicit through level design (GDD §12.5).
-- No mid-run save (ADR-0003).
-- No third enemy type, no fourth weapon, no half-cover, no procgen on Day 2 — without explicit human approval and a corresponding GDD edit.
-
 ## Decision rules
 
 When choosing between approaches:
@@ -106,12 +88,7 @@ When choosing between approaches:
 
 For any change that touches game logic:
 
-- `bun run typecheck` passes.
-- `bun run lint` passes.
-- `bun test` passes — every red-green pair is now green (ADR-0009).
-- No `any` introduced (or commented if unavoidable).
-- Constants live in `data/`, not inline.
-- Vocabulary follows `GLOSSARY.md`.
+- Typecheck, lint and tests pass. The pre-commit hook runs all three.
 - If combat / info design / audio / visuals are touched: the relevant §12 sub-bar still holds, **verified manually on desktop and on iPhone Safari portrait** via the preview URL (ADR-0008 + ADR-0010).
 - The change can be described in one sentence. If not, split it.
 
@@ -132,7 +109,7 @@ Once per build day, **play the entire run end-to-end at least once** on the late
 - `src/systems/map.ts`, `src/data/day2/` — map types and the handcrafted Day 2 maps, which reuse the `Day1Map` type.
 - `src/data/balance.json` — AP costs, HP and other tunables. `viewport.json` has the working resolution and tile size.
 - `src/procgen/`, `src/ui/` — empty until `.scratch/as-built-audit/issues/17-one-way-source-folders.md` is built.
-- `.claude/hooks/post-edit.sh` — formats edited files (except Markdown), and typechecks after TypeScript edits.
+- `.githooks/pre-commit` — runs typecheck, lint and tests, and blocks the commit if one fails. `bun install` turns it on.
 
 ## What "done" looks like
 
