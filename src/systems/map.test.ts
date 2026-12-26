@@ -125,4 +125,11 @@ describe("loadDay2Map (spec 0011)", () => {
       expect(r.weaponId).toBe("alien-pistol");
     }
   });
+
+  test("the lobby has cover and the rooftop has none (spec 0014)", () => {
+    expect(loadDay2Map("lobby").map.coverTiles.length).toBeGreaterThanOrEqual(
+      4,
+    );
+    expect(loadDay2Map("rooftop").map.coverTiles).toEqual([]);
+  });
 });

@@ -49,6 +49,21 @@ describe("apCostToReach", () => {
 });
 
 describe("reachableTiles", () => {
+  test("includes an exit and the floor beyond it (spec 0009)", () => {
+    const tiles = map.tiles.map((row) => row.slice());
+    // A one-tile-wide corridor east of the start, with the exit inside it.
+    for (const row of [6, 8]) {
+      for (const col of [5, 6, 7]) tiles[row][col] = { kind: "wall" };
+    }
+    tiles[7][4] = { kind: "wall" };
+    tiles[7][6] = { kind: "exit", exitType: "stairwell", traitGate: null };
+    expect(reachableTiles(start, 2, { ...map, tiles })).toEqual([
+      { col: 5, row: 7 },
+      { col: 6, row: 7 },
+      { col: 7, row: 7 },
+    ]);
+  });
+
   test("range = 0 returns the start tile only", () => {
     const result = reachableTiles(start, 0, map);
     expect(result).toEqual([start]);

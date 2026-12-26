@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — The audit's missing tests are written
+
+Ticket 09 is done: every spec criterion the ticket lists now has a unit test, and each test was checked by breaking its rule on purpose. Play is unchanged; the only game code touched is `generateMap`, which now accepts a chunk library so a test can force its retries. The surprise was the overlap test: the shipped chunks never collide at three chunks, so checking every seed still proved nothing until a library built to collide was added. The review also found that a ranged alien's fallback, stepping toward the protagonist, could never run; ticket 15 removed it and corrected spec 0012. **Next:** ticket 12, line of sight and cover that work in one direction only.
+
 ## 2026-12-26 — The objective is always on screen
 
 Spec 0020 is built: the top row of the HUD shows the day, the turn and the objective on both days, and nothing the player selects or stages hides it. The End Turn button now says when the enemy is acting, which freed the room, and the panel lists the protagonist's traits where the objective used to be. The surprise was how much space was left: the longest text stops 44 px short of the button. **Next:** the manual play-test on desktop and iPhone.

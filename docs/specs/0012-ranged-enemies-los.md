@@ -28,7 +28,7 @@ Spec 0011 closed Day 4 functionally but left the §12.3 visual-coherence gap tha
 - **New weapon `alien-pistol`** in `src/data/weapons.json`: `damage: 1`, `range: 99`, `apCost: 2`. Range value is "unlimited within the map" (any value > the largest authored Day-2 dimension).
 - **Ranged enemy AI in `src/systems/turn.ts`.** `enemyAct` branches on `enemy.kind`:
   - **`melee`** (existing behavior, unchanged) — adjacent + AP-sufficient → attack; else step toward player; else idle.
-  - **`ranged`** (new) — `hasLoS(enemy, player) && AP >= weapon.apCost` → attack; else find the cheapest reachable walkable tile that has LoS to the player, step one tile along that path; else fall back to "step toward player" so a fully-walled-off ranged enemy still closes; else idle.
+  - **`ranged`** (new) — `hasLoS(enemy, player) && AP >= weapon.apCost` → attack; else find the cheapest reachable walkable tile that has LoS to the player, step one tile along that path; else idle.
   - The "find a LoS tile" search reuses `bfs` from `pathfind.ts` over walkable tiles, scoring each candidate by path length, keeping the shortest-path tile with LoS. Caps the search at the map's tile count to bound worst case.
 - **Renderer in `src/scenes/RunScene.ts`.**
   - **Distinct sprite.** Ranged enemies render as a 22×22 px square (`add.rectangle`) instead of a circle, same `enemyMelee` red. Stun tint applies (rectangle gets the muted-grey fill while `stunnedTurns > 0`).
@@ -40,7 +40,7 @@ Spec 0011 closed Day 4 functionally but left the §12.3 visual-coherence gap tha
 - **Tests.**
   - `src/systems/los.test.ts` (new) — `hasLoS` cases (clear horizontal, vertical, diagonal; wall-blocked; same-tile; floor/exit transparent).
   - `src/systems/combat.test.ts` extension — ranged attack rejected with `"no-line-of-sight"` when wall blocks; succeeds when clear; melee adjacent attack unaffected.
-  - `src/systems/turn.test.ts` extension — ranged with LoS shoots; ranged without LoS but with reachable LoS tile moves toward it; ranged fully boxed in falls back to step-toward-player.
+  - `src/systems/turn.test.ts` extension — ranged with LoS shoots; ranged without LoS but with reachable LoS tile moves toward it; ranged fully boxed in stays idle.
   - `src/systems/map.test.ts` extension — lobby has ≥ 1 ranged; rooftop has ≥ 2 ranged.
 
 ### Out of scope
@@ -96,7 +96,7 @@ Per ADR-0008.
 
 - [ ] **[unit]** A ranged enemy with clear LoS and AP ≥ `weapon.apCost` returns `kind: "attacked"`.
 - [ ] **[unit]** A ranged enemy without LoS but with a reachable LoS tile returns `kind: "moved"` and the new position has shorter LoS-path-distance to the player than the prior position.
-- [ ] **[unit]** A ranged enemy with no reachable LoS tile (boxed in by walls) falls back to "step toward player" — the same behavior as a melee enemy in that situation.
+- [ ] **[unit]** A ranged enemy with no reachable LoS tile (boxed in by walls) stays idle — the same behavior as a melee enemy in that situation.
 - [ ] **[unit]** Existing melee tests still pass — `enemyAct` branching on `kind` doesn't regress melees.
 
 ### Renderer
@@ -123,7 +123,7 @@ Per ADR-0008.
 
 - `src/systems/los.test.ts` — five cases above for `hasLoS`.
 - Extend `src/systems/combat.test.ts` — three cases for the LoS gating in `attackResult`.
-- Extend `src/systems/turn.test.ts` — three cases for ranged AI (LoS attack, no-LoS-move-to-LoS, fully-boxed fallback).
+- Extend `src/systems/turn.test.ts` — three cases for ranged AI (LoS attack, no-LoS-move-to-LoS, fully-boxed idle).
 - Extend `src/systems/map.test.ts` — two cases for Day-2 ranged distribution.
 
 ### Manual play-test (verify)
@@ -153,7 +153,7 @@ Per ADR-0008.
 All four resolved at proposal time:
 
 - **Range cap.** Unlimited within LoS. `weapon.range = 99`. Balance dial via cover (later spec) rather than range cap.
-- **AI sophistication.** Chase-to-LoS via BFS over walkable tiles, scoring by path length. Fallback to step-toward-player when no LoS tile is reachable.
+- **AI sophistication.** Chase-to-LoS via BFS over walkable tiles, scoring by path length. Idle when no LoS tile is reachable.
 - **Day-1 ranged.** No. Day-1 stays one melee per map; the variety lives on Day 2.
 - **LoS visualization.** Shot animation only this spec; persistent cones land with the Vigilant trait.
 
@@ -165,5 +165,5 @@ A user opens the preview URL, takes the fire-escape on Day 1, lands on the rooft
 
 - Lobby enemies: the spec counts 2 melee, 1 ranged and 1 commander. The map has 1 melee, 1 ranged and the commander, which is itself a melee alien.
 - After firing, a ranged alien uses its last AP to step to another tile, preferring one with line of sight. No spec describes this: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
-- Boxed-in fallback: the unit test accepts either moving or staying put, so it does not prove the fallback: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Boxed-in alien: the spec first said it steps toward the protagonist. That could never happen, because any path to the protagonist passes a tile with line of sight. Corrected here and removed from the code on 2026-12-26: [ticket 15](../../.scratch/as-built-audit/issues/15-unreachable-ranged-fallback.md).
 - Every ranged attack hitting was superseded by [spec 0014](0014-cover-and-hit-chance.md). The melee-only protagonist was superseded by [spec 0015](0015-player-ranged-weapons.md).

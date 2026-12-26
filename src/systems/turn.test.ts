@@ -252,31 +252,19 @@ describe("enemyAct ranged behavior (spec 0012)", () => {
     expect([4, 6]).toContain(result.to.col);
   });
 
-  test("falls back to step-toward-player when no LoS tile is reachable", () => {
-    // Box the ranged enemy in with walls so there's no path to any
-    // LoS tile; the only walkable neighbor is one tile that does NOT
-    // have LoS to the player but is closer along the BFS path.
+  test("is idle when every neighbouring tile is blocked", () => {
     const base = withProtagonistRelativeToEnemy(rangedFixture(), 0, -2);
-    // Put the enemy in a tight nook surrounded by walls except north.
     const tiles = base.map.tiles.map((row) => row.slice());
-    tiles[11][4] = { kind: "wall" }; // west blocked
-    tiles[11][6] = { kind: "wall" }; // east blocked
-    if (tiles[12]) tiles[12][5] = { kind: "wall" }; // south blocked (if row exists)
-    // Drop a wall row between enemy and player so initial LoS is blocked.
-    tiles[10][5] = { kind: "wall" };
-    const state: RunState = {
-      ...base,
-      enemies: base.enemies.map((e) =>
-        e.id === "alien-1" ? { ...e, position: { col: 5, row: 11 } } : e,
-      ),
-      protagonist: { ...base.protagonist, position: { col: 5, row: 9 } },
-      map: { ...base.map, tiles },
-    };
-    const result = enemyAct(state, "alien-1");
-    // Either moved (toward player via the only open neighbor) or idle if
-    // even that is blocked. Both are acceptable fall-backs; we just
-    // assert it's NOT a hard error and not "attacked" (LoS is blocked).
-    expect(["moved", "idle"]).toContain(result.kind);
+    tiles[10][5] = { kind: "wall" }; // also blocks line of sight
+    tiles[12][5] = { kind: "wall" };
+    tiles[11][4] = { kind: "wall" };
+    tiles[11][6] = { kind: "wall" };
+    const state: RunState = { ...base, map: { ...base.map, tiles } };
+    expect(enemyAct(state, "alien-1")).toEqual({
+      kind: "idle",
+      state,
+      enemyId: "alien-1",
+    });
   });
 });
 

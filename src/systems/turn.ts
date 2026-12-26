@@ -92,9 +92,9 @@ export function enemyStep(state: RunState, enemyId: string): EnemyStepResult {
 
 /**
  * Spec 0012: step a ranged enemy one tile toward the *nearest reachable
- * walkable tile that has LoS to the protagonist*. Falls back to
- * `moved: false` when no LoS-bearing tile is reachable — the caller
- * (`enemyAct`) then drops to `enemyStep` so the alien still closes.
+ * walkable tile that has LoS to the protagonist*. Returns
+ * `moved: false` when no LoS-bearing tile is reachable, which means the
+ * alien has no path to the protagonist either.
  *
  * The BFS expands from the enemy's tile, checking each newly-visited
  * tile for LoS to the player; the first hit (BFS = shortest path)
@@ -225,17 +225,13 @@ export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
     };
   }
 
-  // Else try a move step. Spec 0012: ranged enemies prefer to move
-  // toward the nearest LoS tile so they can shoot next turn; if no
-  // LoS tile is reachable (boxed in), fall back to "step toward
-  // player" so they still close. Melees use the existing chase.
-  let stepResult = { state, moved: false };
-  if (enemy.kind === "ranged") {
-    stepResult = enemyStepTowardLoS(state, enemyId);
-  }
-  if (!stepResult.moved) {
-    stepResult = enemyStep(state, enemyId);
-  }
+  // Else try a move step. Spec 0012: ranged enemies move toward the
+  // nearest LoS tile so they can shoot next turn. They need no chase as a
+  // fallback: a path to the protagonist ends next to them, which has LoS.
+  const stepResult =
+    enemy.kind === "ranged"
+      ? enemyStepTowardLoS(state, enemyId)
+      : enemyStep(state, enemyId);
   if (stepResult.moved) {
     const moved = stepResult.state.enemies.find((e) => e.id === enemyId);
     return {

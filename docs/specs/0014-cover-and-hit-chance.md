@@ -171,8 +171,8 @@ A user opens the preview URL on iPhone Safari portrait, picks two traits, takes 
 ## As-built notes (2026-12-25)
 
 - Status: implemented in commit `5b7af49`. No manual play-test is recorded for any **[manual]** criterion, so this stays In progress.
-- Missing unit tests: lobby cover count, rooftop cover count, and cover collected from chunks. The data does meet the first two: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
-- Weak unit test: the miss case checks its results only if the attack happens to miss, and does not check that no kill is reported or that the random state advances: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Missing unit tests: lobby cover count, rooftop cover count, and cover collected from chunks. Added on 2026-12-26: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
+- Weak unit test: the miss case checked its results only if the attack happened to miss, and did not check that no kill is reported or that the random state advances. Fixed on 2026-12-26: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
 - Random rolls: the spec continues one random stream from the run seed. Combat used to restart from the same seed as map generation and repeat its numbers. It now continues from where map generation stopped, fixed in [ticket 02](../../.scratch/as-built-audit/issues/02-combat-rng-replays-procgen.md).
 - MISS label: it now starts above the HP bar, has a dark outline and fades late, because the bar and shot line made it unreadable: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
 - Standing on a cover tile gives no protection. Cover counts only between attacker and target.
