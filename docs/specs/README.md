@@ -41,5 +41,6 @@ A spec says what one feature must do, in enough detail to judge whether the work
 | 0019 | [Weapon in hand and a permanent action area](0019-weapon-in-hand-and-action-area.md) | Done |
 | 0020 | [The objective in the HUD](0020-objective-in-the-hud.md) | Done |
 | 0021 | [Rules out of the scene](0021-rules-out-of-the-scene.md) | ready-for-agent |
+| 0022 | [Map questions and search](0022-map-questions-and-search.md) | ready-for-agent |
 
 Specs 0016 to 0018 were reconstructed from code on 2026-12-25 to cover behaviour that had none.
