@@ -1,6 +1,6 @@
 # Spec 0020: The objective in the HUD
 
-**Status:** In progress
+**Status:** Done
 **Related ADRs:** ADR-0004, ADR-0008, ADR-0009, ADR-0011
 **Origin:** The maintainer's decision of 2026-12-26, after [spec 0019](0019-weapon-in-hand-and-action-area.md). It settles "Objective, day and weapon" in [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
 
@@ -77,13 +77,13 @@ The row has room because the words "Your turn" leave it. The End Turn button say
   - No objective is longer than 23 characters, which leaves room for the day and a two-digit turn.
   - The existing 41-character check includes every pair of traits.
 - Scene code has no automated tests (ADR-0009). Manual play-test, on desktop and iPhone Safari portrait:
-  - [ ] Day 1 shows `D1`, the turn and "Reach an exit" from the first moment.
-  - [ ] Select an enemy, a tile and an exit, stage an item and tap a dimmed action. The objective stays.
-  - [ ] End the turn. The button reads `Enemy`, then `End Turn` again, and the objective never disappears.
-  - [ ] In the Lobby and on the Rooftop, the objective is right and does not touch the End Turn button.
-  - [ ] The Rooftop count goes up each turn.
-  - [ ] Select the protagonist. The panel lists both traits.
-  - [ ] Take damage as Hypochondriac. The next turn shows the penalty and the objective together.
+  - [x] Day 1 shows `D1`, the turn and "Reach an exit" from the first moment.
+  - [x] Select an enemy, a tile and an exit, stage an item and tap a dimmed action. The objective stays.
+  - [x] End the turn. The button reads `Enemy`, then `End Turn` again, and the objective never disappears.
+  - [x] In the Lobby and on the Rooftop, the objective is right and does not touch the End Turn button.
+  - [x] The Rooftop count goes up each turn.
+  - [x] Select the protagonist. The panel lists both traits.
+  - [x] Take damage as Hypochondriac. The next turn shows the penalty and the objective together.
 
 ## Out of Scope
 
@@ -101,5 +101,5 @@ The row has room because the words "Your turn" leave it. The End Turn button say
 
 ## As-built notes (2026-12-26)
 
-- Status: built, with the rules covered by unit tests. The flows were driven in Chromium at 360 by 640 px. The manual play-test above, on desktop and iPhone, is still open.
+- Status: implemented, with the rules covered by unit tests. The flows were driven in Chromium at 360 by 640 px. The maintainer confirmed the manual play-test above on desktop and iPhone on 2026-12-26.
 - Measured in Chromium: the longest text, `D2 T12 Kill the commander`, ends at 220 px. The End Turn button starts at 264.
