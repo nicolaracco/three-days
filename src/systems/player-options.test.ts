@@ -3,7 +3,7 @@ import { attackResult } from "./combat";
 import type { Enemy } from "./enemy";
 import type { TilePos } from "./grid";
 import { type Day1Map, type Tile, loadDay1Map, loadDay2Map } from "./map";
-import { openTilePairs } from "./test-pairs";
+import { openTilePairs } from "./open-tile-pairs";
 import {
   type ActionId,
   type PlayerView,
@@ -195,7 +195,9 @@ describe("marks", () => {
 
   test("a ranged alien is marked with the hit chance it has on the protagonist", () => {
     const { map } = loadDay2Map("lobby");
-    const mismatched = openTilePairs(map).filter(([here, there]) => {
+    const pairs = openTilePairs(map);
+    expect(pairs.length).toBeGreaterThan(1000);
+    const mismatched = pairs.filter(([here, there]) => {
       const shooter = alien("r", there, {
         kind: "ranged",
         weaponId: "alien-pistol",

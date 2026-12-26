@@ -2,7 +2,7 @@
 
 ## 2026-12-26 — If it can shoot you, you can shoot it
 
-Ticket 12 is fixed: line of sight and cover now work the same in both directions, so a ranged alien can no longer shoot a protagonist who cannot shoot back. The line between two tiles used to depend on which end it was traced from; now each pair has a single line, and marks, enemy shots and the Vigilant overlay all read it. The surprise was that the choice of end matters: tracing from the upper end treats the lobby's left and right halves alike, while tracing from the left end does not. **Next:** a quick lobby play-test on desktop and iPhone, then triage tickets 13 and 14.
+Ticket 12 is fixed in code: line of sight and cover now work the same in both directions, so a ranged alien can no longer shoot a protagonist who cannot shoot back. The line between two tiles used to depend on which end it was traced from; now each pair has a single line, and marks, enemy shots and the Vigilant overlay all read it. The surprise was that the choice of end matters: tracing from the upper end treats the lobby's left and right halves alike, while tracing from the left end does not. **Next:** a quick lobby play-test on desktop and iPhone, then triage tickets 13 and 14.
 
 ## 2026-12-26 — The audit's missing tests are written
 

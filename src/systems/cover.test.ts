@@ -6,7 +6,7 @@ import {
   hitChanceProbability,
 } from "./cover";
 import { type Day1Map, loadDay2Map } from "./map";
-import { openTilePairs } from "./test-pairs";
+import { openTilePairs } from "./open-tile-pairs";
 
 const allFloor = (
   width: number,
