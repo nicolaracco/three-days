@@ -211,7 +211,7 @@ The user opens the preview URL, walks to a green square on the floor, sees the p
 ## As-built notes (2026-12-25)
 
 - Stun: the skip was written in the scene, and the headless enemy turn ignored it. Fixed on 2026-12-25: `enemyAct` skips the turn and counts the stun down, returning `stunned`, so it is called for stunned enemies too. Unit tests cover the skip and the return to normal: [ticket 05](../../.scratch/as-built-audit/issues/05-stun-rule-in-scene.md).
-- Items per map: the spec expects at least one on every map. In 5,000 seeds, 152 maps had none. The test covers seeds 1 to 30 only: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
+- Items per map: the spec expects at least one on every map. In 5,000 seeds, 152 maps had none. The test covers seeds 1 to 30 only: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md). Decided on 2026-12-26, not built yet: 1 to 3 items on every map.
 - Medkit at full HP: the spec keeps the button visible and lets the use fail silently. The button has been hidden at full HP since commit `eb6f0df`. The medkit is not consumed; the play-test line that says it is contradicts the acceptance criterion.
 - Stun marker: the spec describes both a yellow marker and a grey tint. The code uses the tint.
 - Wasted flashbang hint: the spec says a new selection replaces it. The hint stayed for its full 1.5 seconds. Fixed on 2026-12-26: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).

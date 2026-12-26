@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — The open design questions are settled
+
+Ticket 10 is closed: the maintainer decided every point where the game and its design documents disagreed, and the GDD now matches. Day 1 grows to 5 to 7 chunks with 2 or 3 melee aliens, the Rooftop gets a third shooter, and the run end will name what killed you and offer a New Run button. The surprise was the death text: the GDD's "shot you from cover" described a cover rule this game does not have. None of it is built yet. **Next:** ticket 16, exit captions and trait cards, then a spec for Day 1 generation.
+
 ## 2026-12-26 — Attack feedback passes on a real phone
 
 Ticket 03 is closed: the maintainer checked hits, kills and misses on desktop and iPhone, and they read clearly. The scene had changed a lot since the fix, so the current build was measured again first, and nothing had regressed. The audio cue that GDD §12.1 also asks for is still missing, so that part of the quality bar is not met yet. **Next:** ticket 10, the design decisions only the maintainer can make.

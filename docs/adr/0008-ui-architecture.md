@@ -85,6 +85,7 @@ Mechanisms:
 Built differently, by decision or deferral:
 
 - There is no `data/sprites.json`; glyphs are drawn as shapes and text (ADR-0006). Exit types differ by colour and caption, not by icon.
+- Decided on 2026-12-26, not built yet: what an exit implies for Day 2 is shown in the inspection panel when the exit is selected, not on the map. The caption keeps the exit's name and trait gate, so it stays one line at 14 px. This gives up the "without doing anything" benefit above for exits only.
 - `Phaser.Scale` has no `min` or `max`.
 - There is no audio, so the user-gesture audio unlock does not exist yet. It is required when audio lands.
 

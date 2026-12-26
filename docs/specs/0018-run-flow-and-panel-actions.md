@@ -74,6 +74,6 @@ The game opens on the trait picker and starts a run from there. Refreshing the p
 - When reload and medkit are both available, flashbang cannot be reached until one of them is no longer offered: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Until 2026-12-25, two buttons shared the width of one, and long labels in the first slot did not fit. Two buttons now stack, one above the other, instead of splitting the slot, and every label fits (measured in Chromium): [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Until 2026-12-25, map taps were not locked after a win: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md), now fixed.
-- The GDD describes a New Run button. Whether to add one is a human decision: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
+- The GDD describes a New Run button. Whether to add one is a human decision: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md). Decided on 2026-12-26, not built yet: add one that returns to trait selection.
 - This supersedes the menu step described in [spec 0013](0013-traits.md). The menu had already been removed in commit `9b02f79`.
 - Panel actions (stories 13 to 18) were superseded on 2026-12-25 by [spec 0019](0019-weapon-in-hand-and-action-area.md): every action has a permanent button, and the first tap on an enemy stages the attack.

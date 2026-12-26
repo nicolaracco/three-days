@@ -171,7 +171,7 @@ Combat must feel responsive. This is not a polish item; it is a design requireme
 
 **Trivial by design.**
 - Melee aliens: path toward the player, attack when adjacent.
-- Ranged aliens: path toward line-of-sight, shoot.
+- Ranged aliens: path toward line-of-sight, shoot, then step one tile away from the player if that tile keeps line of sight. Otherwise they stay put.
 - No flanking, no morale, no group tactics.
 
 AI complexity is one of the easiest places to overspend time in a tactical game; this game spends that time on combat feel instead.
@@ -200,6 +200,8 @@ Two handcrafted Day 2 maps means Day 1's exit choice meaningfully changes the ga
 - Pick 5–7 chunks per map and stitch them along compatible doorways.
 - Guarantee at least 2 reachable exits from the spawn point.
 - Place enemies and items in pre-marked spawn slots within each chunk.
+- Place one melee alien per two chunks, rounded down. Day 1 has no ranged aliens. The first alien starts in a chunk joined directly to the entrance chunk.
+- Place 1 to 3 items per map.
 - Reject any layout that produces an unreachable exit, an unwinnable spawn, or visual inconsistency at chunk seams.
 
 ### 8.4 What the generator MUST NOT do
@@ -221,12 +223,12 @@ The Day 1 map contains 2 exits. Reaching either exit ends Day 1 and triggers Day
 
 | Exit | Trait gate | Day 2 it leads to |
 |---|---|---|
-| `stairwell` | None | **The Lobby** — ground-level final stand, more cover, more melee enemies |
-| `fire-escape` | Athletic only | **The Rooftop** — exposed final stand, less cover, more ranged enemies |
+| `stairwell` | None | **The Lobby** — ground-level final stand, more cover, more melee enemies (2 melee counting the commander, 1 ranged) |
+| `fire-escape` | Athletic only | **The Rooftop** — exposed final stand, less cover, more ranged enemies (1 melee, 3 ranged) |
 
 Two exits is the minimum that produces a meaningful choice. Choosing between three would not double the design value, but would double the authoring cost.
 
-Each exit is clearly labeled on the map: type, trait gate, and a one-line tell of what it implies ("the rooftop is exposed but the alien presence below is heavier"). Players make the choice with **partial information**, not full and not blind.
+Each exit is clearly labeled on the map with its type and trait gate. Selecting it shows a short tell in the inspection panel of what it implies ("the rooftop is exposed but the alien presence below is heavier"). Players make the choice with **partial information**, not full and not blind.
 
 ### 9.3 The final stand has no exits
 
@@ -324,7 +326,7 @@ The player always sees, **without searching**: current AP, max AP, current HP, m
 
 **Every game-relevant fact is either always-visible on the map or always-visible in the inspection panel for the current selection.** No fact is gated on hover or transient interaction. The same model runs on desktop and iPhone portrait. See ADR-0008 for the mechanism. Concretely:
 
-- **Always-visible glyphs** render on the relevant tile or unit: enemy HP bar and threat-type icon; exit type icon, trait-gate icon, and one-line implication; item icon; cover marker.
+- **Always-visible glyphs** render on the relevant tile or unit: enemy HP bar and threat-type icon; exit type and trait gate (what the exit implies is in the inspection panel); item icon; cover marker.
 - **Sticky inspection panel** (bottom-anchored on portrait, side on landscape) always shows the current selection's full details. Default selection at the start of every turn is the protagonist. Tap or click a different target to move the selection.
 - **Action targeting projects every valid option simultaneously:** every reachable tile with its AP cost, and every enemy the weapon in hand can hit with its qualitative hit-chance. Each weapon's AP cost is always visible on its button. There is no per-target hover-to-reveal step on either platform. Confirm is explicit (first tap stages, second tap commits).
 
@@ -342,8 +344,8 @@ The player always sees, **without searching**: current AP, max AP, current HP, m
 
 ### 12.5 Onboarding
 
-- **No tutorial pop-ups.** The first three turns of Day 1 are the tutorial: the spawn room is small, contains one melee alien, and on-screen hints surface controls as they become relevant.
-- **Failure is legible.** When the protagonist dies, the run-end screen shows what killed them and on which turn. "You died" is not enough; "a ranged alien shot you from cover on turn 14" is the bar.
+- **No tutorial pop-ups.** The first three turns of Day 1 are the tutorial: the spawn room is small, one melee alien starts in a room next to it, and on-screen hints surface controls as they become relevant.
+- **Failure is legible.** When the protagonist dies, the run-end screen shows what killed them and on which turn. "You died" is not enough; "a ranged alien shot you despite your cover on turn 14" is the bar.
 
 ### 12.6 What is explicitly NOT a quality requirement
 

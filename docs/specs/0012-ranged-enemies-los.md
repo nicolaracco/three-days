@@ -164,7 +164,7 @@ A user opens the preview URL, takes the fire-escape on Day 1, lands on the rooft
 ## As-built notes (2026-12-25)
 
 - Lobby enemies: the spec counts 2 melee, 1 ranged and 1 commander. The map has 1 melee, 1 ranged and the commander, which is itself a melee alien.
-- After firing, a ranged alien uses its last AP to step to another tile, preferring one with line of sight. No spec describes this: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
+- After firing, a ranged alien uses its last AP to step to another tile, preferring one with line of sight. No spec describes this: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md). Decided on 2026-12-26, not built yet: it steps away from the protagonist, keeping line of sight, or stays put.
 - Boxed-in alien: the spec first said it steps toward the protagonist. That could never happen, because any path to the protagonist passes a tile with line of sight. Corrected here and removed from the code on 2026-12-26: [ticket 15](../../.scratch/as-built-audit/issues/15-unreachable-ranged-fallback.md).
 - Every ranged attack hitting was superseded by [spec 0014](0014-cover-and-hit-chance.md). The melee-only protagonist was superseded by [spec 0015](0015-player-ranged-weapons.md).
 - Direction: the traced line used to depend on which end it started from, so sight could work one way only. Since 2026-12-26 a pair of tiles has one line, traced from its upper end: [ticket 12](../../.scratch/as-built-audit/issues/12-one-way-line-of-sight.md).

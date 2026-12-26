@@ -156,6 +156,6 @@ A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portra
 - Map size: the spec expects about 10 to 14 tiles on each axis. In 5,000 seeds, widths ran from 5 to 26 and heights from 5 to 20.
 - Retry test: the spec asks for a unit test of the retry path. There was none. Added on 2026-12-26: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
 - Overlap test: it stopped at the first seed that stitched, so it checked a single layout. Since 2026-12-26 it checks all 50 seeds, and a second test uses chunks that do collide, because the shipped ones never do at three chunks: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
-- Chunk count: 3 or 4 chunks, as specified here. The GDD still says 5 to 7: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
+- Chunk count: 3 or 4 chunks, as specified here. The GDD still says 5 to 7: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md). Decided on 2026-12-26, not built yet: raise the game to 5 to 7.
 - Naming: the `corner-room` chunk shipped as `alcove-se`.
 - Centring: superseded for large maps by [spec 0017](0017-following-camera.md).
