@@ -177,4 +177,4 @@ A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portra
 ## As-built notes (2026-12-25)
 
 - Events: the spec promises Phaser events for its state changes. The code has none; the scene calls the rule functions directly and replaces its state.
-- Turn indicator: the spec shows "Enemy turn". The code shows "Enemy", changed in commit `6df7eb2` and described in [spec 0011](0011-day-chain.md).
+- Turn indicator: the spec shows "Enemy turn". The code shows "Enemy", changed in commit `6df7eb2` and described in [spec 0011](0011-day-chain.md). Since 2026-12-26 the End Turn button shows it instead: [spec 0020](0020-objective-in-the-hud.md).
