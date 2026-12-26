@@ -57,5 +57,11 @@ Tile rendering, pathfinding, enemy logic, and any other game code remain in worl
 **2026-12-25, checked against the code:**
 
 - `deathOverlay` is now `runEndOverlay`, which covers wins and losses.
-- The scenes call `setScrollFactor(0)` on 15 lines (14 in `RunScene`), at the threshold of about 15 set in Follow-ups for reconsidering a separate UI camera. That review has not happened.
+- The scenes call `setScrollFactor(0)` on 15 lines (14 in `RunScene`), at the threshold of about 15 set in Follow-ups for reconsidering a separate UI camera. The review of 2026-12-26 is below.
 - Follow-ups says generated maps mostly overflow both axes. In a sample of 5,000 seeds they almost always fit vertically (0.5% did not) and about half overflowed horizontally (48%), so the asymmetric case is common.
+
+**2026-12-26, multi-camera review** ([ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md)):
+
+- One camera stays. With a UI camera, each camera must be told what to ignore, including every short-lived shot line and MISS label, so the same mistake moves to the map side. A separate UI scene would have to share state and taps with `RunScene`.
+- Decided, not built yet: each interface part becomes one container that sets the scroll factor once ([ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md)).
+- Correction to "Containers receive the call once; that suffices for their children": this is true for drawing only. Phaser tests taps against each child's own scroll factor, so a container with buttons must apply it to its children too.

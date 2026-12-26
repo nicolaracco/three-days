@@ -174,4 +174,4 @@ _(empty — all five questions resolved 2026-04-27, defaults accepted: mulberry3
 
 - Layouts: the spec gives `entrance-room-b` an interior pillar. Commit `92690f7` ([spec 0007](0007-full-procgen.md)) removed all interior walls, so every 5 by 5 chunk is an open room.
 - Chunk kind `back`, fixed door positions and map size were superseded by [spec 0007](0007-full-procgen.md).
-- Location: this code lives beside the other rules, while ADR-0004 names a separate procgen layer: [ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md).
+- Location: this code lives beside the other rules, while ADR-0004 names a separate procgen layer: [ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md). Decided on 2026-12-26, not built yet: it moves to `procgen/`.

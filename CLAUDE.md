@@ -131,7 +131,7 @@ Once per build day, **play the entire run end-to-end at least once** on the late
 - `src/systems/map-view.ts` — where the map, the camera bounds and the exit captions sit on screen.
 - `src/systems/map.ts`, `src/data/day2/` — map types and the handcrafted Day 2 maps, which reuse the `Day1Map` type.
 - `src/data/balance.json` — AP costs, HP and other tunables. `viewport.json` has the working resolution and tile size.
-- `src/procgen/`, `src/ui/` — empty. See `.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md`.
+- `src/procgen/`, `src/ui/` — empty until `.scratch/as-built-audit/issues/17-one-way-source-folders.md` is built.
 - `.claude/hooks/post-edit.sh` — formats edited files (except Markdown), and typechecks after TypeScript edits.
 
 ## What "done" looks like

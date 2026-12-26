@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — A plan for the source folders
+
+Ticket 11 is closed: the code will be split into folders that import in one direction only, and the HUD, panel and overlays will leave `RunScene`. The surprise was that the current imports already fit that order without a single exception; the folders only looked tangled because `systems/` mixes basic pieces with the rules built on them. Checking Phaser also turned up a trap for the move: a container's scroll setting covers how its buttons are drawn, but not where they respond to taps. Nothing is built yet. **Next:** ticket 16, then 17 and 18, then the spec for Day 1 generation.
+
 ## 2026-12-26 — The open design questions are settled
 
 Ticket 10 is closed: the maintainer decided every point where the game and its design documents disagreed, and the GDD now matches. Day 1 grows to 5 to 7 chunks with 2 or 3 melee aliens, the Rooftop gets a third shooter, and the run end will name what killed you and offer a New Run button. The surprise was the death text: the GDD's "shot you from cover" described a cover rule this game does not have. None of it is built yet. **Next:** ticket 16, exit captions and trait cards, then a spec for Day 1 generation.

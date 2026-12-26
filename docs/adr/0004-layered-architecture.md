@@ -53,7 +53,16 @@ Layer rules:
 
 **2026-12-25, checked against the code:**
 
-- `procgen/` and `ui/` are empty. Generation lives in `systems/procgen.ts` and `systems/chunk.ts`, where spec 0005 put it. The HUD, inspection panel and overlays live in `RunScene`. Whether to move the code or drop the folders is undecided: [ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md).
+- `procgen/` and `ui/` are empty. Generation lives in `systems/procgen.ts` and `systems/chunk.ts`, where spec 0005 put it. The HUD, inspection panel and overlays live in `RunScene`. The decision of 2026-12-26 below settles this.
 - The scenes are Boot, Traits and Run. There is no Menu or GameOver scene; the run-end screen is an overlay in `RunScene`.
 - UI calls reducers directly instead of dispatching events. See [ADR-0012](0012-immutable-run-state.md).
 - Scenes not owning game logic is still the rule. The stun countdown broke it until 2026-12-25, when it moved to `enemyAct`: [ticket 05](../../.scratch/as-built-audit/issues/05-stun-rule-in-scene.md).
+
+**2026-12-26, decided, not built yet** ([ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md)):
+
+- A new layer, `world/`, holds what exists and its geometry: grid, map, items, enemies, weapons, traits, line of sight, pathfinding and the random number generator. `systems/` keeps the rules of a turn.
+- The layers form one line: `scenes` → `ui` → `systems` → `procgen` → `world`. A file imports only from its own layer or one further along, and a test enforces it. `data/` can be imported by any layer and imports nothing.
+- This replaces "`procgen/` is a sibling of `systems/`". Run creation calls the generator and the generator needs the map types, so as siblings the two would import each other.
+- `ui/` decides what the player is shown and draws the HUD, inspection panel and overlays. The two jobs stay in separate files, and only the drawing files import Phaser.
+- Rejected: keeping one `systems/` folder, which hides what depends on what, and leaving the interface in `RunScene`, which would grow with every UI spec.
+- Built by [ticket 17](../../.scratch/as-built-audit/issues/17-one-way-source-folders.md) and [ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md).
