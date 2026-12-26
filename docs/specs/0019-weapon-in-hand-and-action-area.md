@@ -1,6 +1,6 @@
 # Spec 0019: Weapon in hand and a permanent action area
 
-**Status:** In progress
+**Status:** Done
 **Related ADRs:** ADR-0004, ADR-0008, ADR-0009, ADR-0011, ADR-0012
 **Origin:** Designed with the maintainer on 2026-12-25, starting from [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md). The layout was chosen from a prototype tried on a phone.
 
@@ -153,18 +153,18 @@ Tapping an enemy stages the attack. Tapping it again, or Confirm, carries it out
   - Button layout: both rows inside the panel, no overlap, every tap area at least 44x44, with two and with three weapons.
 - A test runs through every combination of enemy kind, reason and hit chance, and every objective and tile kind, and checks that no line exceeds 41 characters.
 - Scene code has no automated tests (ADR-0009). Manual play-test, on desktop and iPhone Safari portrait:
-  - [ ] Start a run. The pistol is in hand and every alien in line of sight is marked.
-  - [ ] Stand next to an alien with the pistol in hand. Melee is highlighted. Switch to it, and the alien shows four pips.
-  - [ ] Attack with two taps on the enemy, then with one tap and Confirm.
-  - [ ] Stage an attack, then switch weapon. Nothing is staged.
-  - [ ] Empty the pistol. No enemy is marked, the pistol stays in hand, and Reload can be used.
-  - [ ] Tap each action while it is dimmed. The line gives the reason.
-  - [ ] Hold Reload, a medkit and a flashbang at once, all usable. Each can be staged and confirmed.
-  - [ ] Four aliens in view on the rooftop, some side by side: every set of pips is readable at arm's length.
-  - [ ] An alien directly above the protagonist: all four pips are visible.
-  - [ ] Take damage as Hypochondriac. The next turn explains the lost AP.
-  - [ ] Reach Day 2 with melee in hand. It is still in hand.
-  - [ ] The build tag shows on the trait picker and at the run end, and not during a run.
+  - [x] Start a run. The pistol is in hand and every alien in line of sight is marked.
+  - [x] Stand next to an alien with the pistol in hand. Melee is highlighted. Switch to it, and the alien shows four pips.
+  - [x] Attack with two taps on the enemy, then with one tap and Confirm.
+  - [x] Stage an attack, then switch weapon. Nothing is staged.
+  - [x] Empty the pistol. No enemy is marked, the pistol stays in hand, and Reload can be used.
+  - [x] Tap each action while it is dimmed. The line gives the reason.
+  - [x] Hold Reload, a medkit and a flashbang at once, all usable. Each can be staged and confirmed.
+  - [x] Four aliens in view on the rooftop, some side by side: every set of pips is readable at arm's length.
+  - [x] An alien directly above the protagonist: all four pips are visible.
+  - [x] Take damage as Hypochondriac. The next turn explains the lost AP.
+  - [x] Reach Day 2 with melee in hand. It is still in hand.
+  - [x] The build tag shows on the trait picker and at the run end, and not during a run.
 
 ## Out of Scope
 
@@ -185,7 +185,7 @@ Tapping an enemy stages the attack. Tapping it again, or Confirm, carries it out
 
 ## As-built notes (2026-12-25)
 
-- Status: implemented, with every rule covered by unit tests. The manual play-test above has not been done on a desktop or an iPhone, so this stays In progress. The flows were driven in Chromium at 360 by 640 px.
+- Status: implemented, with every rule covered by unit tests. The flows were driven in Chromium at 360 by 640 px. The maintainer confirmed the manual play-test above on desktop and iPhone on 2026-12-26.
 - Cases the spec leaves open:
   - A medkit's line gives the HP it will really restore, so it says `heals 1 HP` at 5 of 6 HP.
   - The fire escape's line says `needs Athletic` only to a protagonist without it. Otherwise an exit shows its move cost, or `out of range`.
