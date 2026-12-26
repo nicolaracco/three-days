@@ -40,6 +40,7 @@ And these from ticket 14:
 
 - Marks clear when the player ends the turn and return with the next player turn. The Vigilant overlay is redrawn on every enemy step.
 - A tap in the map area but outside the map drops what is staged and selects the protagonist, as ADR-0008 says. Taps on the HUD, or on the panel outside its buttons, still do nothing (ADR-0011). Where the map fills the whole area there is nothing outside it to tap; tapping the protagonist cancels there.
+- A tile or enemy inspected during the enemy turn is redrawn on every enemy step, so its move cost stays right.
 - Any new selection clears the flashbang hint, so it can no longer reach Day 2.
 - Also found: an untouched hint sometimes never cleared, in 1 of 10 tries. Its timer could fire just before the deadline it compared itself with. The timer alone now decides, and the hint cleared in 30 of 30 tries.
 

@@ -279,7 +279,7 @@ export class RunScene extends Phaser.Scene {
   private confirmButton!: PanelButton;
   /**
    * Spec 0010: while set, `refreshPanel` renders this instead of the detail
-   * line. Cleared by its timer or by the player's next tap.
+   * line. Cleared by its timer, a new selection or a panel button.
    */
   private transientPanelHint: string | null = null;
   private transientPanelHintTimer: Phaser.Time.TimerEvent | null = null;
@@ -1527,7 +1527,7 @@ export class RunScene extends Phaser.Scene {
       this.refreshLosCones();
       this.refreshEnemySprites();
       this.refreshHpBars();
-      if (this.selection.kind === "enemy") this.refreshPanel();
+      this.refreshPanel();
       this.time.delayedCall(MOVE_STEP_DELAY_MS, () =>
         this.tryEnemyAct(enemyId, enemyIndex),
       );
