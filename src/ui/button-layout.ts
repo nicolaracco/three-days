@@ -16,6 +16,9 @@ export interface Rect extends Size {
   y: number;
 }
 
+/** Top of the inspection panel, which reaches the bottom of the screen. */
+export const PANEL_Y = viewport.WORKING_HEIGHT - viewport.PANEL_HEIGHT;
+
 /**
  * Tap area for a button drawn at `visual` size, relative to its top-left
  * corner. Covers the whole button, padded evenly up to the touch minimum.
@@ -45,8 +48,7 @@ const ACTION_COUNT = 3;
  * of actions that ends with Confirm. The space above the rows holds the panel's detail line.
  */
 export function actionAreaRects(weaponCount: number): ActionAreaRects {
-  const panelY = viewport.WORKING_HEIGHT - viewport.PANEL_HEIGHT;
-  const weaponsY = panelY + viewport.ACTION_AREA_MARGIN_TOP;
+  const weaponsY = PANEL_Y + viewport.ACTION_AREA_MARGIN_TOP;
   const actionsY =
     weaponsY + viewport.ACTION_BUTTON_HEIGHT + viewport.ACTION_BUTTON_GAP;
   const secondRow = equalRow(ACTION_COUNT + 1, actionsY);

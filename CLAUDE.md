@@ -60,7 +60,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 - **Playable on desktop landscape AND iPhone portrait; pointer events; no hover dependency — always-visible glyphs + sticky inspection panel + targeting projects all costs at once** — ADR-0008
 - **`bun test` + red-green-verify; manual play-test for §12 sub-bars on desktop and iPhone** — ADR-0009
 - **Cloudflare Workers Builds preview per branch (`<branch>-three-days.<account>.workers.dev`, deployed via `wrangler deploy`); itch.io is the Day-7 ship target only** — ADR-0010
-- **World camera follows the protagonist; HUD / panel / overlays use `setScrollFactor(0)`; pointer handlers gate on the screen-space HUD/panel band before resolving world coordinates** — ADR-0011
+- **World camera follows the protagonist; HUD / panel / overlays are pinned with `pinToScreen`; pointer handlers gate on the screen-space HUD/panel band before resolving world coordinates** — ADR-0011
 
 Don't add dependencies casually. Each new dep is build-time and bug-surface tax. If "we could write this in 30 lines," write the 30 lines.
 
@@ -102,7 +102,8 @@ Once per build day, **play the entire run end-to-end at least once** on the late
 ## File index
 
 - `src/main.ts` — Phaser bootstrap. Scenes run `BootScene` → `TraitsScene` → `RunScene`.
-- `src/scenes/RunScene.ts` — all in-run rendering, HUD, panel, overlays and input.
+- `src/scenes/RunScene.ts` — map and unit drawing, input, animation and the turn cycle.
+- `src/ui/hud.ts`, `panel.ts`, `overlays.ts` — draw the interface and report taps. `status-text.ts` has the words of the HUD and the run end, `style.ts` the colours.
 - `src/systems/run-state.ts` — `RunState` and most of its rules. `turn.ts` has enemy behaviour, `combat.ts` attacks, `cover.ts` hit chance.
 - `src/ui/player-options.ts` — what the player is offered now: weapons, actions and why they are blocked, marked enemies, the panel's detail line. `button-layout.ts` places the buttons.
 - `src/procgen/procgen.ts`, `chunk.ts` — Day 1 map generation. Chunks are JSON in `src/data/chunks/`.

@@ -28,7 +28,7 @@ Read at review time. `/code-review` grades a diff against this file on its Stand
 
 - Every fact the player needs is visible on the map or in the inspection panel. Nothing depends on hover (ADR-0008).
 - Hit areas are at least 44x44 logical px. Input uses pointer events only.
-- UI drawn over the world calls `setScrollFactor(0)`, and pointer handlers reject the HUD and panel bands before converting to world coordinates (ADR-0011).
+- UI drawn over the world is built with `pinToScreen`, and pointer handlers reject the HUD and panel bands before converting to world coordinates (ADR-0011).
 
 ## Quality bar
 
