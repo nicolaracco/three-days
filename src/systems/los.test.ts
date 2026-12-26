@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { Day1Map } from "./map";
+import { type Day1Map, loadDay2Map } from "./map";
 import { hasLoS, tilesAlongLine } from "./los";
+import { openTilePairs } from "./test-pairs";
 
 const allFloor = (width: number, height: number): Day1Map => ({
   width,
@@ -90,4 +91,18 @@ describe("hasLoS", () => {
     };
     expect(hasLoS({ col: 0, row: 1 }, { col: 4, row: 1 }, map)).toBe(true);
   });
+});
+
+describe("sight works in both directions", () => {
+  for (const key of ["lobby", "rooftop"] as const) {
+    test(`${key}: if A sees B, B sees A`, () => {
+      const { map } = loadDay2Map(key);
+      const pairs = openTilePairs(map);
+      expect(pairs.length).toBeGreaterThan(1000);
+      const oneWay = pairs.filter(
+        ([a, b]) => hasLoS(a, b, map) !== hasLoS(b, a, map),
+      );
+      expect(oneWay).toEqual([]);
+    });
+  }
 });

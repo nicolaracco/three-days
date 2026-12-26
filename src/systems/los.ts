@@ -7,6 +7,10 @@
  * alien on a floor tile shooting a target on a floor tile shouldn't
  * reject "yourself" or "the target you're aiming at" as obstructions.
  *
+ * Sight and cover hold in both directions, because both read the same
+ * trace and `tilesAlongLine` gives a pair of tiles one trace whichever
+ * end is asked first.
+ *
  * Phaser-free; consumed by `combat.ts` for the LoS-gated attack check
  * and by `turn.ts` for the ranged-enemy AI's "do I have a shot?" /
  * "where should I move to get a shot?" decisions.
@@ -19,8 +23,17 @@ import type { Day1Map } from "./map";
  * Trace the Bresenham line from `from` to `to` over the grid. Returns
  * the full sequence of tiles, inclusive of both endpoints. Same-tile
  * input collapses to a single-element array.
+ *
+ * Bresenham breaks ties by direction of travel, so the two ends of a line
+ * can disagree about the tiles between them. The line is always walked from
+ * its upper end and reversed if needed. Upper rather than left, so that a
+ * left-right mirrored map gets mirrored lines.
  */
 export function tilesAlongLine(from: TilePos, to: TilePos): TilePos[] {
+  return from.row <= to.row ? walkLine(from, to) : walkLine(to, from).reverse();
+}
+
+function walkLine(from: TilePos, to: TilePos): TilePos[] {
   const result: TilePos[] = [];
   let x0 = from.col;
   let y0 = from.row;

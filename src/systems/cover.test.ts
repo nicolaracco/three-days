@@ -5,7 +5,8 @@ import {
   hitChance,
   hitChanceProbability,
 } from "./cover";
-import type { Day1Map } from "./map";
+import { type Day1Map, loadDay2Map } from "./map";
+import { openTilePairs } from "./test-pairs";
 
 const allFloor = (
   width: number,
@@ -68,6 +69,20 @@ describe("coverBetween", () => {
       "none",
     );
   });
+});
+
+describe("cover works in both directions", () => {
+  for (const key of ["lobby", "rooftop"] as const) {
+    test(`${key}: cover from A to B is cover from B to A`, () => {
+      const { map } = loadDay2Map(key);
+      const pairs = openTilePairs(map);
+      expect(pairs.length).toBeGreaterThan(1000);
+      const oneWay = pairs.filter(
+        ([a, b]) => coverBetween(a, b, map) !== coverBetween(b, a, map),
+      );
+      expect(oneWay).toEqual([]);
+    });
+  }
 });
 
 describe("hitChance", () => {

@@ -164,11 +164,11 @@ _Avoid_: Mag, clip
 The action that uses up one magazine to fill the pistol.
 
 **Line of Sight**:
-An unobstructed straight line between two tiles, required for any ranged attack. Only walls break it; cover and other enemies do not.
+An unobstructed straight line between two tiles, required for any ranged attack. Only walls break it; cover and other enemies do not. It always holds in both directions.
 _Avoid_: Line of fire, vision cone, LoS cone
 
 **Cover**:
-A low obstacle that makes a ranged attack less likely to hit when it lies between attacker and target. Standing on a cover tile gives no protection by itself.
+A low obstacle that makes a ranged attack less likely to hit when it lies between attacker and target, whichever of the two is attacking. Standing on a cover tile gives no protection by itself.
 _Avoid_: Half cover, wall, obstacle
 
 **Hit Chance**:

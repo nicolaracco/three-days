@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — If it can shoot you, you can shoot it
+
+Ticket 12 is fixed: line of sight and cover now work the same in both directions, so a ranged alien can no longer shoot a protagonist who cannot shoot back. The line between two tiles used to depend on which end it was traced from; now each pair has a single line, and marks, enemy shots and the Vigilant overlay all read it. The surprise was that the choice of end matters: tracing from the upper end treats the lobby's left and right halves alike, while tracing from the left end does not. **Next:** a quick lobby play-test on desktop and iPhone, then triage tickets 13 and 14.
+
 ## 2026-12-26 — The audit's missing tests are written
 
 Ticket 09 is done: every spec criterion the ticket lists now has a unit test, and each test was checked by breaking its rule on purpose. Play is unchanged; the only game code touched is `generateMap`, which now accepts a chunk library so a test can force its retries. The surprise was the overlap test: the shipped chunks never collide at three chunks, so checking every seed still proved nothing until a library built to collide was added. The review also found that a ranged alien's fallback, stepping toward the protagonist, could never run; ticket 15 removed it and corrected spec 0012. **Next:** ticket 12, line of sight and cover that work in one direction only.
