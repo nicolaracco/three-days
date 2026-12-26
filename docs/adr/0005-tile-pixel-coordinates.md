@@ -45,3 +45,5 @@ The chosen tile size lives in `data/balance.json` as a single constant (`TILE_SI
 - `TILE_SIZE` lives in `data/viewport.json`, not `data/balance.json`.
 - `systems/grid.ts` also exports `GridConfig` (tile size and map offset, passed to both conversions), `isInMapArea` and `tilesInRange`.
 - `RunScene` multiplies by `TILE_SIZE` in two places to get the map's size in pixels for camera placement. That measures a length and does not convert a position. New position math still goes through `systems/grid.ts`.
+
+**2026-12-26:** `RunScene` no longer multiplies by `TILE_SIZE`. `systems/map-view.ts` places the map and gets its size in pixels through `tileToPixel`, so the search under Verification returns only the header comment in `systems/grid.ts`.
