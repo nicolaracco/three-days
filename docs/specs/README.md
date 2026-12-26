@@ -38,6 +38,6 @@ A spec says what one feature must do, in enough detail to judge whether the work
 | 0016 | [Path-based movement](0016-path-based-movement.md) | In progress |
 | 0017 | [Following camera](0017-following-camera.md) | In progress |
 | 0018 | [Run flow and panel actions](0018-run-flow-and-panel-actions.md) | In progress |
-| 0019 | [Weapon in hand and a permanent action area](0019-weapon-in-hand-and-action-area.md) | ready-for-agent |
+| 0019 | [Weapon in hand and a permanent action area](0019-weapon-in-hand-and-action-area.md) | In progress |
 
 Specs 0016 to 0018 were reconstructed from code on 2026-12-25 to cover behaviour that had none.

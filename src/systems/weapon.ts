@@ -19,6 +19,11 @@ export interface Weapon {
   apCost: number;
 }
 
+/** Weapons the protagonist carries, in the order the panel shows them. */
+export const CARRIED_WEAPON_IDS = ["improvised-melee", "pistol"] as const;
+
+export type CarriedWeaponId = (typeof CARRIED_WEAPON_IDS)[number];
+
 let cached: Weapon[] | null = null;
 
 /** All weapons defined in `data/weapons.json`. Cached after first call. */

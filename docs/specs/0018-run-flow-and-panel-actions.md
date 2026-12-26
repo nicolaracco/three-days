@@ -76,3 +76,4 @@ The game opens on the trait picker and starts a run from there. Refreshing the p
 - Until 2026-12-25, map taps were not locked after a win: [ticket 04](../../.scratch/as-built-audit/issues/04-input-not-locked-after-win.md), now fixed.
 - The GDD describes a New Run button. Whether to add one is a human decision: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
 - This supersedes the menu step described in [spec 0013](0013-traits.md). The menu had already been removed in commit `9b02f79`.
+- Panel actions (stories 13 to 18) were superseded on 2026-12-25 by [spec 0019](0019-weapon-in-hand-and-action-area.md): every action has a permanent button, and the first tap on an enemy stages the attack.

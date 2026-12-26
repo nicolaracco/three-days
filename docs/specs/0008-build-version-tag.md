@@ -94,3 +94,7 @@ N/A — non-interactive display. ADR-0008's hit-area, selection, and confirm rul
 ## Done means
 
 The user pushes a commit to `main`, waits for Cloudflare Workers Builds to land, refreshes the preview URL on iPhone or desktop, and reads the new commit's short SHA from the bottom-right of the panel without opening the dashboard. On `bun run dev` the same slot shows the local commit's SHA, so the test loop works the same way locally and in the deployed build.
+
+## As-built notes (2026-12-25)
+
+- Place: the tag left the panel, whose corner now holds a button. It is on the trait picker and the run-end screen, still 9 px: [spec 0019](0019-weapon-in-hand-and-action-area.md).

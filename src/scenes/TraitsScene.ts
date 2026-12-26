@@ -12,6 +12,7 @@
 
 import Phaser from "phaser";
 import viewport from "../data/viewport.json";
+import { addBuildTag } from "./build-tag";
 import { type Trait, type TraitId, loadTraits } from "../systems/trait";
 
 const TRAIT_PICK_LIMIT = 2;
@@ -102,6 +103,8 @@ export class TraitsScene extends Phaser.Scene {
         color: COLOR.text,
       })
       .setOrigin(0.5, 0.5);
+
+    addBuildTag(this);
 
     this.refreshSelectionState();
   }

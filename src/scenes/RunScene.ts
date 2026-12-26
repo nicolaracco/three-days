@@ -5,14 +5,12 @@
  * targeting, confirm flow, orientation overlay, enemy pathfinding, turn
  * cycle, player tile-by-tile movement animation.
  *
- * Spec 0004 adds:
- * - HP bars above each unit (placeholder bg + fg rectangles).
- * - Player attack flow: tap an adjacent enemy → "Attack (2 AP)" button
- *   in the panel → stages the attack → tap again or "Confirm Attack" →
- *   commits via commitAttack. White flash on the damaged target.
- * - Single action-button slot in the panel (Move / Attack / Confirm).
- * - Enemy turn loop now uses enemyAct (attack-when-adjacent, else move).
- * - Death overlay when the protagonist's HP drops to 0.
+ * Spec 0004 adds HP bars, the player's attack, the enemy turn loop and the
+ * white flash on a damaged unit.
+ *
+ * Spec 0019: `playerOptions` decides what the panel offers, which enemies are
+ * marked and what the detail line says. This scene draws the result and sends
+ * taps back.
  *
  * Per ADR-0008: tile interaction goes through a single scene-level
  * `pointerdown` handler that calls `pixelToTile`. Tiles are dumb
@@ -24,26 +22,39 @@
  */
 
 import Phaser from "phaser";
-import { BUILD_SHA } from "../build-info";
 import balance from "../data/balance.json";
 import viewport from "../data/viewport.json";
 import type { Enemy } from "../systems/enemy";
-import { actionButtonRects, touchTarget } from "../systems/button-layout";
+import {
+  type Rect,
+  actionAreaRects,
+  touchTarget,
+} from "../systems/button-layout";
 import { commitAttack } from "../systems/combat";
-import { type HitChance, coverBetween, hitChance } from "../systems/cover";
+import type { HitChance } from "../systems/cover";
 import {
   type GridConfig,
+  type PixelPos,
   type TilePos,
   isInMapArea,
   pixelToTile,
   tileToPixel,
 } from "../systems/grid";
-import { type ItemKind, pickupItemAt } from "../systems/item";
+import { pickupItemAt } from "../systems/item";
 import { hasLoS } from "../systems/los";
-import { getTrait, type TraitId } from "../systems/trait";
+import type { TraitId } from "../systems/trait";
 import type { ExitTile } from "../systems/map";
 import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../systems/orientation";
+import {
+  type ActionId,
+  type ActionOption,
+  type PlayerOptions,
+  type Selection,
+  type StagedAction,
+  type WeaponOption,
+  playerOptions,
+} from "../systems/player-options";
 import {
   type RunState,
   advanceTurn,
@@ -51,14 +62,20 @@ import {
   commitMove,
   createRunState,
   enemyTiles,
-  pistolApCost,
-  planMove,
+  moveCost,
+  putWeaponInHand,
   reloadPistol,
   transitionToDay2,
   useFlashbang,
   useMedkit,
 } from "../systems/run-state";
 import { enemyAct } from "../systems/turn";
+import {
+  CARRIED_WEAPON_IDS,
+  type CarriedWeaponId,
+  getWeapon,
+} from "../systems/weapon";
+import { addBuildTag } from "./build-tag";
 
 const TILE_SIZE = viewport.TILE_SIZE;
 const MAP_AREA_TOP = viewport.MAP_AREA_TOP;
@@ -89,8 +106,15 @@ const COLOR = {
   hudBg: 0x111111,
   panelBg: 0x111111,
   buttonBg: 0x2a4a3a,
-  buttonBgAttack: 0x4a2a2a,
   buttonBgDisabled: 0x2a2a2a,
+  // Spec 0019: action area. A state is never told by its fill alone.
+  actionBg: 0x3a3a3a,
+  actionBorder: 0x666666,
+  weaponInHandBg: 0x2f5f86,
+  confirmBg: 0x3a6a4a,
+  confirmAttackBg: 0x8a3a3a,
+  pipStrip: 0x000000,
+  pipEmpty: 0x4a4a4a,
   text: "#ffffff",
   textDim: "#888888",
   apLabel: "#ffd166",
@@ -120,11 +144,6 @@ const EXIT_CAPTION: Record<ExitTile["exitType"], string> = {
   "fire-escape": "Fire-escape · Athletic",
 };
 
-const EXIT_TITLE: Record<ExitTile["exitType"], string> = {
-  stairwell: "Exit — Stairwell",
-  "fire-escape": "Exit — Fire-escape",
-};
-
 /** ADR-0008 — tap area for a button drawn at `width` by `height`. */
 function buttonHitArea(width: number, height: number): Phaser.Geom.Rectangle {
   const target = touchTarget({ width, height });
@@ -136,20 +155,12 @@ function buttonHitArea(width: number, height: number): Phaser.Geom.Rectangle {
   );
 }
 
-/** Spec 0015 — tier-coded colors for the projected attack halos. */
+/** Spec 0015 — tier-coded colors for the rings and pips on marked enemies. */
 const TIER_COLOR: Record<HitChance, number> = {
   certain: 0x6abf6a, // green (hpBarFg family)
   probable: 0xffffff, // white (text)
   risky: 0xffd166, // yellow (apLabel / stagedHaloStroke)
   unlikely: 0xe57373, // red (enemyMelee family)
-};
-
-/** Spec 0015 — tier-coded color strings for label text. */
-const TIER_COLOR_TEXT: Record<HitChance, string> = {
-  certain: "#6abf6a",
-  probable: "#ffffff",
-  risky: "#ffd166",
-  unlikely: "#e57373",
 };
 
 function tileFillColor(tile: { kind: "floor" | "wall" } | ExitTile): number {
@@ -165,37 +176,34 @@ function tileFillColor(tile: { kind: "floor" | "wall" } | ExitTile): number {
   }
 }
 
-type Selection =
-  | { kind: "protagonist" }
-  | { kind: "tile"; pos: TilePos }
-  | { kind: "enemy"; id: string };
+const WEAPON_LABEL: Record<CarriedWeaponId, string> = {
+  "improvised-melee": "Melee",
+  pistol: "Pistol",
+};
 
-type Staged =
-  | { kind: "move"; pos: TilePos }
-  | { kind: "attack"; targetId: string }
-  | { kind: "attack-pistol"; targetId: string }
-  | { kind: "use-item"; itemKind: ItemKind }
-  | { kind: "reload" };
+const ACTION_LABEL: Record<ActionId, string> = {
+  reload: "Reload",
+  medkit: "Medkit",
+  flashbang: "Flashbang",
+};
 
-type ActionMode =
-  | "confirm-move"
-  | "confirm-attack"
-  | "stage-attack"
-  | "stage-pistol"
-  | "confirm-pistol"
-  | "stage-medkit"
-  | "stage-flashbang"
-  | "confirm-medkit"
-  | "confirm-flashbang"
-  | "stage-reload"
-  | "confirm-reload"
-  | "hidden";
-
-interface ActionSlot {
-  mode: ActionMode;
-  label: string;
-  fill: number;
+/** A button in the panel's action area (spec 0019). It never moves or hides. */
+interface PanelButton {
+  rect: Phaser.GameObjects.Rectangle;
+  label: Phaser.GameObjects.Text;
+  /** Says "this weapon has a target" without relying on colour. */
+  dot: Phaser.GameObjects.Arc;
 }
+
+interface PanelButtonLook {
+  text: string;
+  fill: number;
+  stroke: { width: number; color: number };
+  dimmed: boolean;
+  dot?: boolean;
+}
+
+const DIMMED_ALPHA = 0.45;
 
 interface HpBar {
   bg: Phaser.GameObjects.Rectangle;
@@ -207,18 +215,25 @@ const HP_BAR_WIDTH = TILE_SIZE - 8;
 const HP_BAR_HEIGHT = 4;
 const HP_BAR_OFFSET_Y = -8;
 /**
- * How far each map label reaches into its own tile (px), so it stays clear of
- * the move cost on the neighbouring tile. An exit caption goes less far, or it
- * would cover the trait-gate marker.
+ * How far an exit caption reaches into its own tile (px), so it stays clear of
+ * the move cost above without covering the trait-gate marker.
  */
-const TIER_LABEL_OVERLAP = 7;
 const EXIT_CAPTION_OVERLAP = 4;
+
+/** Spec 0019 — hit-chance pips along the foot of a marked enemy's tile (px). */
+const PIP_COUNT = 4;
+const PIP_WIDTH = 6;
+const PIP_HEIGHT = 4;
+const PIP_GAP = 1;
+const PIP_STRIP_PADDING = 1;
 
 export class RunScene extends Phaser.Scene {
   private state!: RunState;
   private gridCfg!: GridConfig;
-  private staged: Staged | null = null;
+  private staged: StagedAction | null = null;
   private selection: Selection = { kind: "protagonist" };
+  /** Spec 0019 — dimmed action just tapped; the detail line says why. */
+  private refusedAction: ActionId | null = null;
   private isOrientationLocked = false;
   private isAnimating = false;
 
@@ -233,12 +248,12 @@ export class RunScene extends Phaser.Scene {
    */
   private losConesLayer!: Phaser.GameObjects.Container;
   /**
-   * Spec 0015 — projected hit-chance halos on every enemy the player
-   * can shoot this turn. Container holds a ring + tier-label pair per
-   * eligible target. Cleared and rebuilt on every state-affecting
-   * refresh; skipped entirely when the pistol is unavailable.
+   * Marks on every enemy the weapon in hand can hit now (spec 0019), rebuilt
+   * on refresh. Rings sit under the units; pips sit over them, or the HP bar
+   * of a unit on the tile below would cover them.
    */
-  private attackHalosLayer!: Phaser.GameObjects.Container;
+  private markRingsLayer!: Phaser.GameObjects.Container;
+  private markPipsLayer!: Phaser.GameObjects.Container;
   private protagonistSprite!: Phaser.GameObjects.Arc;
   private protagonistHpBar!: HpBar;
   /**
@@ -257,17 +272,11 @@ export class RunScene extends Phaser.Scene {
   private endTurnRect!: Phaser.GameObjects.Rectangle;
   private endTurnLabelText!: Phaser.GameObjects.Text;
 
-  private panelTitle!: Phaser.GameObjects.Text;
-  private panelLine1!: Phaser.GameObjects.Text;
-  private panelLine2!: Phaser.GameObjects.Text;
-  private actionRect!: Phaser.GameObjects.Rectangle;
-  private actionLabel!: Phaser.GameObjects.Text;
-  private actionRect2!: Phaser.GameObjects.Rectangle;
-  private actionLabel2!: Phaser.GameObjects.Text;
-  /** First action-area slot's mode. `hidden` collapses the slot. */
-  private currentActionMode: ActionMode = "hidden";
-  /** Second action-area slot's mode (only set when two item buttons fit). */
-  private currentActionMode2: ActionMode = "hidden";
+  private detailText!: Phaser.GameObjects.Text;
+  private weaponButtons: PanelButton[] = [];
+  /** Reload, medkit and flashbang, in the order `playerOptions` gives them. */
+  private actionButtons: PanelButton[] = [];
+  private confirmButton!: PanelButton;
   /**
    * Spec 0010: when set to a non-zero scene-time value, `refreshPanel`
    * renders the transient hint string instead of the selection-derived
@@ -300,11 +309,15 @@ export class RunScene extends Phaser.Scene {
 
   /** Single source of truth for "is the player allowed to interact?" */
   private get isInputLocked(): boolean {
+    return this.isOrientationLocked || !this.isPlayersMoment;
+  }
+
+  /** False while enemies act, something animates, or the run has ended. */
+  private get isPlayersMoment(): boolean {
     return (
-      this.isOrientationLocked ||
-      this.state.activeTurn === "enemy" ||
-      this.isAnimating ||
-      this.state.runEnd !== null
+      this.state.activeTurn === "player" &&
+      !this.isAnimating &&
+      this.state.runEnd === null
     );
   }
 
@@ -356,12 +369,13 @@ export class RunScene extends Phaser.Scene {
 
     this.renderMap();
     this.losConesLayer = this.add.container(0, 0);
-    this.attackHalosLayer = this.add.container(0, 0);
+    this.markRingsLayer = this.add.container(0, 0);
     this.targetingLayer = this.add.container(0, 0);
     this.stagedLayer = this.add.container(0, 0);
     this.itemsLayer = this.add.container(0, 0);
     this.renderEnemies();
     this.renderProtagonist();
+    this.markPipsLayer = this.add.container(0, 0);
     this.renderHUD();
     this.renderPanel();
     this.renderOrientationOverlay();
@@ -588,73 +602,53 @@ export class RunScene extends Phaser.Scene {
       .setStrokeStyle(1, COLOR.tileBorder)
       .setScrollFactor(0);
 
-    this.panelTitle = this.add
-      .text(12, PANEL_Y + 12, "", {
-        fontFamily: "monospace",
-        fontSize: "16px",
-        color: COLOR.text,
-      })
-      .setScrollFactor(0);
-    this.panelLine1 = this.add
-      .text(12, PANEL_Y + 36, "", {
+    this.detailText = this.add
+      .text(8, PANEL_Y + 3, "", {
         fontFamily: "monospace",
         fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
       })
       .setScrollFactor(0);
-    this.panelLine2 = this.add
-      .text(12, PANEL_Y + 56, "", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.textDim,
-      })
-      .setScrollFactor(0);
 
-    // Two action-area button slots. The second appears only when two actions
-    // are available. Position and visibility are recomputed on every refresh:
-    // see `refreshActionButton`.
-    [this.actionRect, this.actionLabel] = this.makeActionButton(1);
-    [this.actionRect2, this.actionLabel2] = this.makeActionButton(2);
-
-    // Build SHA tag (spec 0008): bottom-right of the panel, anchored at
-    // origin (1, 1), screen-fixed so it survives camera scroll under
-    // ADR-0011. Placed below the action buttons so it never overlaps them.
-    // Below the minimum text size on purpose: players never need it.
-    this.add
-      .text(viewport.WORKING_WIDTH - 6, PANEL_Y + PANEL_HEIGHT - 4, BUILD_SHA, {
-        fontFamily: "monospace",
-        fontSize: "9px",
-        color: COLOR.textDim,
-      })
-      .setOrigin(1, 1)
-      .setScrollFactor(0);
+    const rects = actionAreaRects(CARRIED_WEAPON_IDS.length);
+    this.weaponButtons = rects.weapons.map((at, i) =>
+      this.makePanelButton(at, () => this.tapWeapon(CARRIED_WEAPON_IDS[i])),
+    );
+    this.actionButtons = rects.actions.map((at, i) =>
+      this.makePanelButton(at, () => this.tapAction(i)),
+    );
+    this.confirmButton = this.makePanelButton(rects.confirm, () =>
+      this.confirmStaged(),
+    );
   }
 
-  private makeActionButton(
-    slot: 1 | 2,
-  ): [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Text] {
-    const width = viewport.ACTION_BUTTON_WIDTH;
-    const height = viewport.ACTION_BUTTON_HEIGHT;
+  /** `onTap` runs only while the player may act. */
+  private makePanelButton(at: Rect, onTap: () => void): PanelButton {
     const rect = this.add
-      .rectangle(0, 0, width, height, COLOR.buttonBg)
+      .rectangle(at.x, at.y, at.width, at.height, COLOR.actionBg)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setInteractive(
-        buttonHitArea(width, height),
+        buttonHitArea(at.width, at.height),
         Phaser.Geom.Rectangle.Contains,
-      )
-      .setVisible(false);
-    rect.on("pointerdown", () => this.handleActionButton(slot));
+      );
+    rect.on("pointerdown", () => {
+      if (!this.isInputLocked) onTap();
+    });
     const label = this.add
-      .text(0, 0, "", {
+      .text(at.x + at.width / 2, at.y + at.height / 2, "", {
         fontFamily: "monospace",
         fontSize: MIN_FONT_SIZE,
         color: COLOR.text,
+        align: "center",
       })
       .setOrigin(0.5, 0.5)
+      .setScrollFactor(0);
+    const dot = this.add
+      .circle(at.x + at.width - 8, at.y + 8, 4, COLOR.enemyMelee)
       .setScrollFactor(0)
       .setVisible(false);
-    return [rect, label];
+    return { rect, label, dot };
   }
 
   private renderOrientationOverlay(): void {
@@ -709,7 +703,11 @@ export class RunScene extends Phaser.Scene {
         wordWrap: { width: viewport.WORKING_WIDTH - 32 },
       })
       .setOrigin(0.5, 0.5);
-    this.runEndOverlay = this.add.container(0, 0, [bg, this.runEndOverlayText]);
+    this.runEndOverlay = this.add.container(0, 0, [
+      bg,
+      this.runEndOverlayText,
+      addBuildTag(this),
+    ]);
     this.runEndOverlay.setDepth(1001).setScrollFactor(0).setVisible(false);
   }
 
@@ -717,7 +715,7 @@ export class RunScene extends Phaser.Scene {
 
   private refreshAll(): void {
     this.refreshLosCones();
-    this.refreshAttackHalos();
+    this.refreshMarks();
     this.refreshTargeting();
     this.refreshHpBars();
     this.refreshHUD();
@@ -762,49 +760,60 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
-  /**
-   * Spec 0015 — render hit-chance halos + tier labels on every enemy
-   * the player can shoot this turn. Skipped entirely when the pistol
-   * isn't actionable (no AP, no ammo, enemy turn, animating, run
-   * ended). Halos are rebuilt on every refresh so they track enemy
-   * movement, ammo depletion, AP changes, and deaths.
-   */
-  private refreshAttackHalos(): void {
-    this.attackHalosLayer.removeAll(true);
-    const p = this.state.protagonist;
-    if (this.state.activeTurn !== "player") return;
-    if (this.state.runEnd !== null) return;
-    if (p.currentHP <= 0) return;
+  /** What `playerOptions` offers for the current selection and stage. */
+  private options(): PlayerOptions {
+    return playerOptions(this.state, {
+      selection: this.selection,
+      staged: this.staged,
+      refusedAction: this.refusedAction,
+    });
+  }
+
+  /** Spec 0019 — ring and hit-chance pips on every enemy that can be hit. */
+  private refreshMarks(): void {
+    this.markRingsLayer.removeAll(true);
+    this.markPipsLayer.removeAll(true);
     if (this.isAnimating) return;
-    if (p.pistolAmmo <= 0) return;
-    if (p.currentAP < pistolApCost(this.state.traits)) return;
-    for (const enemy of this.state.enemies) {
-      if (!hasLoS(p.position, enemy.position, this.state.map)) continue;
-      const cover = coverBetween(p.position, enemy.position, this.state.map);
-      const tier = hitChance({
-        attacker: p.position,
-        target: enemy.position,
-        weaponRange: 99,
-        cover,
-      });
+    for (const mark of this.options().marks) {
+      const enemy = this.state.enemies.find((e) => e.id === mark.enemyId);
+      if (!enemy) continue;
       const px = tileToPixel(enemy.position, this.gridCfg);
-      const cx = px.x + TILE_SIZE / 2;
-      const cy = px.y + TILE_SIZE / 2;
-      const ring = this.add
-        .circle(cx, cy, TILE_SIZE / 2 - 2)
-        .setStrokeStyle(2, TIER_COLOR[tier])
-        .setFillStyle(0x000000, 0);
-      const label = this.add
-        .text(cx, px.y + TILE_SIZE - TIER_LABEL_OVERLAP, tier, {
-          fontFamily: "monospace",
-          fontSize: MIN_FONT_SIZE,
-          color: TIER_COLOR_TEXT[tier],
-          stroke: COLOR.sceneBg,
-          strokeThickness: 4,
-        })
-        .setOrigin(0.5, 0);
-      this.keepLabelOnMap(label);
-      this.attackHalosLayer.add([ring, label]);
+      const color = TIER_COLOR[mark.hitChance];
+      this.markRingsLayer.add(
+        this.add
+          .circle(px.x + TILE_SIZE / 2, px.y + TILE_SIZE / 2, TILE_SIZE / 2 - 2)
+          .setStrokeStyle(2, color)
+          .setFillStyle(0x000000, 0),
+      );
+      this.drawPips(px, mark.pips, color);
+    }
+  }
+
+  private drawPips(tilePx: PixelPos, filled: number, color: number): void {
+    const pipsWidth = PIP_COUNT * PIP_WIDTH + (PIP_COUNT - 1) * PIP_GAP;
+    const x = tilePx.x + (TILE_SIZE - pipsWidth) / 2;
+    const y = tilePx.y + TILE_SIZE - PIP_HEIGHT;
+    const strip = this.add
+      .rectangle(
+        x - PIP_STRIP_PADDING,
+        y - PIP_STRIP_PADDING,
+        pipsWidth + 2 * PIP_STRIP_PADDING,
+        PIP_HEIGHT + PIP_STRIP_PADDING,
+        COLOR.pipStrip,
+      )
+      .setOrigin(0, 0);
+    this.markPipsLayer.add(strip);
+    for (let i = 0; i < PIP_COUNT; i++) {
+      const pip = this.add
+        .rectangle(
+          x + i * (PIP_WIDTH + PIP_GAP),
+          y,
+          PIP_WIDTH,
+          PIP_HEIGHT,
+          i < filled ? color : COLOR.pipEmpty,
+        )
+        .setOrigin(0, 0);
+      this.markPipsLayer.add(pip);
     }
   }
 
@@ -841,7 +850,7 @@ export class RunScene extends Phaser.Scene {
       enemyTiles(this.state),
     );
     for (const tile of candidates) {
-      const cost = this.moveCost(tile);
+      const cost = moveCost(this.state, tile);
       if (cost === null) continue;
       const px = tileToPixel(tile, this.gridCfg);
       const overlay = this.add
@@ -856,13 +865,6 @@ export class RunScene extends Phaser.Scene {
         .setOrigin(0.5, 0.5);
       this.targetingLayer.add([overlay, label]);
     }
-  }
-
-  /** AP cost of moving to `tile`, or null when it is not reachable. */
-  private moveCost(tile: TilePos): number | null {
-    const plan = planMove(this.state, tile);
-    // A zero-cost move is the protagonist's own tile: nowhere to go.
-    return plan.ok && plan.cost > 0 ? plan.cost : null;
   }
 
   private refreshStagedHalo(): void {
@@ -882,11 +884,11 @@ export class RunScene extends Phaser.Scene {
     const staged = this.staged;
     if (!staged) return null;
     if (staged.kind === "move") return staged.pos;
-    if (staged.kind === "attack" || staged.kind === "attack-pistol") {
+    if (staged.kind === "attack") {
       const e = this.state.enemies.find((x) => x.id === staged.targetId);
       return e?.position ?? null;
     }
-    // "use-item" / "reload" — self-targeted, no halo tile.
+    // Reload and items have no tile: their button is outlined instead.
     return null;
   }
 
@@ -995,313 +997,68 @@ export class RunScene extends Phaser.Scene {
     this.enemyHpBars.get(enemyId)?.fg.setSize(0, HP_BAR_HEIGHT);
   }
 
+  /** Redraw the detail line, the action area and the staged outline. */
   private refreshPanel(): void {
-    // Spec 0010: a live transient hint (from a wasted-bang feedback)
-    // overrides the selection-derived content for its duration.
-    if (
-      this.transientPanelHintUntil > 0 &&
-      this.time.now < this.transientPanelHintUntil
-    ) {
-      this.panelTitle.setText("");
-      this.panelLine1.setText(this.transientPanelHint);
-      this.panelLine2.setText("");
-      this.refreshActionButton();
-      this.refreshStagedHalo();
-      return;
-    }
-
-    if (this.selection.kind === "protagonist") {
-      const inv = this.state.protagonist.inventory;
-      this.panelTitle.setText("Protagonist");
-      // Spec 0013: on Day 2 the trait names suffix the HP/AP line so the
-      // player keeps a reminder of what their run is about. Day 1's
-      // panel already carries plenty (inventory line below); skipping
-      // the suffix there keeps line widths in check.
-      const traitSuffix =
-        this.state.currentDay === 2 && this.state.traits.length > 0
-          ? ` · [${this.state.traits.map((id) => getTrait(id).name).join(", ")}]`
-          : "";
-      this.panelLine1.setText(
-        `HP ${Math.max(0, this.state.protagonist.currentHP)}/${this.state.protagonist.maxHP} · AP ${this.state.protagonist.currentAP}/${this.state.protagonist.maxAP}${traitSuffix}`,
-      );
-      // Spec 0011: on Day 2, panel line2 surfaces the objective instead
-      // of the inventory line. Inventory is still readable via the
-      // action-area item buttons.
-      if (this.state.currentDay === 2 && this.state.day2MapKey === "lobby") {
-        this.panelLine2.setText("Eliminate the commander");
-      } else if (
-        this.state.currentDay === 2 &&
-        this.state.day2MapKey === "rooftop"
-      ) {
-        const survived = Math.min(
-          this.state.turn,
-          balance.ROOFTOP_SURVIVE_TURNS,
-        );
-        this.panelLine2.setText(
-          `Survive — ${survived}/${balance.ROOFTOP_SURVIVE_TURNS} turns`,
-        );
-      } else {
-        this.panelLine2.setText(
-          `Medkits: ${inv.medkit} · Flashbangs: ${inv.flashbang}`,
-        );
-      }
-    } else if (this.selection.kind === "enemy") {
-      const enemyId = this.selection.id;
-      const found = this.state.enemies.find((e) => e.id === enemyId);
-      if (found) {
-        const title = found.isCommander
-          ? "Alien commander"
-          : found.kind === "melee"
-            ? "Melee alien"
-            : "Ranged alien";
-        this.panelTitle.setText(title);
-        const stunSuffix = found.stunnedTurns > 0 ? " · Stunned" : "";
-        this.panelLine1.setText(
-          `HP ${Math.max(0, found.currentHP)}/${found.maxHP} · AP ${found.currentAP}/${found.maxAP}${stunSuffix}`,
-        );
-        this.panelLine2.setText(
-          `Position (${found.position.col}, ${found.position.row})`,
-        );
-      } else {
-        this.panelTitle.setText("Enemy");
-        this.panelLine1.setText("(despawned)");
-        this.panelLine2.setText("");
-      }
-    } else {
-      const selPos = this.selection.pos;
-      const tile = this.state.map.tiles[selPos.row]?.[selPos.col];
-      const itemHere = this.state.itemsOnMap.find(
-        (i) => i.position.col === selPos.col && i.position.row === selPos.row,
-      );
-      if (tile && tile.kind === "exit") {
-        this.panelTitle.setText(EXIT_TITLE[tile.exitType]);
-        this.panelLine1.setText(
-          `Trait gate: ${tile.traitGate === "athletic" ? "Athletic" : "—"}`,
-        );
-        this.panelLine2.setText(EXIT_CAPTION[tile.exitType]);
-      } else if (itemHere) {
-        const cost = this.moveCost(this.selection.pos);
-        this.panelTitle.setText(
-          itemHere.kind === "medkit" ? "Item — Medkit" : "Item — Flashbang",
-        );
-        this.panelLine1.setText(
-          cost !== null ? `Reachable · cost ${cost} AP` : "Out of range",
-        );
-        this.panelLine2.setText(
-          itemHere.kind === "medkit"
-            ? `Heals ${balance.ITEM_MEDKIT_HEAL} HP on use`
-            : "Stuns adjacent aliens for 1 turn",
-        );
-      } else {
-        const kind = tile?.kind ?? "—";
-        const cost = this.moveCost(this.selection.pos);
-        this.panelTitle.setText(
-          `Tile (${this.selection.pos.col}, ${this.selection.pos.row})`,
-        );
-        this.panelLine1.setText(`Kind: ${kind}`);
-        this.panelLine2.setText(
-          cost !== null ? `Reachable · cost ${cost} AP` : "Out of range",
-        );
-      }
-    }
-    this.refreshActionButton();
+    const options = this.options();
+    // Spec 0010: a live transient hint (a wasted flashbang) comes first.
+    const hasHint = this.time.now < this.transientPanelHintUntil;
+    this.detailText.setText(hasHint ? this.transientPanelHint : options.detail);
+    options.weapons.forEach((weapon, i) =>
+      this.drawWeaponButton(this.weaponButtons[i], weapon),
+    );
+    options.actions.forEach((action, i) =>
+      this.drawActionButton(this.actionButtons[i], action),
+    );
+    this.drawPanelButton(this.confirmButton, {
+      text: "Confirm",
+      fill:
+        this.staged?.kind === "attack"
+          ? COLOR.confirmAttackBg
+          : COLOR.confirmBg,
+      stroke: { width: 1, color: COLOR.actionBorder },
+      dimmed: !options.canConfirm,
+    });
     this.refreshStagedHalo();
   }
 
-  private refreshActionButton(): void {
-    const slots = this.computeActionSlots();
-    this.currentActionMode = slots[0]?.mode ?? "hidden";
-    this.currentActionMode2 = slots[1]?.mode ?? "hidden";
-    const rects = actionButtonRects(slots.length);
-    const buttons = [
-      { rect: this.actionRect, label: this.actionLabel },
-      { rect: this.actionRect2, label: this.actionLabel2 },
-    ];
-    buttons.forEach(({ rect, label }, index) => {
-      const slot = slots[index];
-      const at = rects[index];
-      rect.setVisible(slot !== undefined);
-      label.setVisible(slot !== undefined);
-      if (!slot || !at) return;
-      rect.setPosition(at.x, at.y).setFillStyle(slot.fill);
-      label
-        .setPosition(at.x + at.width / 2, at.y + at.height / 2)
-        .setText(slot.label);
+  private drawWeaponButton(button: PanelButton, weapon: WeaponOption): void {
+    const isHighlighted =
+      weapon.hasTarget && !weapon.inHand && this.isPlayersMoment;
+    const rounds = weapon.rounds
+      ? ` · ${weapon.rounds.left}/${weapon.rounds.capacity}`
+      : "";
+    let stroke = { width: 1, color: COLOR.actionBorder as number };
+    if (weapon.inHand) stroke = { width: 3, color: COLOR.protagonist };
+    else if (isHighlighted) stroke = { width: 2, color: COLOR.enemyMelee };
+    this.drawPanelButton(button, {
+      text: `${WEAPON_LABEL[weapon.id]}\n${weapon.cost} AP${rounds}`,
+      fill: weapon.inHand ? COLOR.weaponInHandBg : COLOR.actionBg,
+      stroke,
+      dimmed: false,
+      dot: isHighlighted,
     });
   }
 
-  /**
-   * Compute the 0–2 buttons that should be visible in the action area
-   * for the current state. A label has about 15 characters before it
-   * outgrows its button.
-   */
-  private computeActionSlots(): ActionSlot[] {
-    if (this.state.activeTurn !== "player") return [];
-    if (this.state.protagonist.currentHP <= 0) return [];
-    // Staged actions always collapse to a single confirm button.
-    if (this.staged?.kind === "move") {
-      if (
-        this.selection.kind === "tile" &&
-        this.selection.pos.col === this.staged.pos.col &&
-        this.selection.pos.row === this.staged.pos.row
-      ) {
-        return [
-          { mode: "confirm-move", label: "Confirm Move", fill: COLOR.buttonBg },
-        ];
-      }
-      return [];
-    }
-    if (this.staged?.kind === "attack") {
-      if (
-        this.selection.kind === "enemy" &&
-        this.selection.id === this.staged.targetId
-      ) {
-        return [
-          {
-            mode: "confirm-attack",
-            label: "Confirm Attack",
-            fill: COLOR.buttonBgAttack,
-          },
-        ];
-      }
-      return [];
-    }
-    if (this.staged?.kind === "attack-pistol") {
-      if (
-        this.selection.kind === "enemy" &&
-        this.selection.id === this.staged.targetId
-      ) {
-        // Spec 0015: tier read from the halo + label-below-target.
-        return [
-          {
-            mode: "confirm-pistol",
-            label: "Confirm Pistol",
-            fill: COLOR.buttonBgAttack,
-          },
-        ];
-      }
-      return [];
-    }
-    if (this.staged?.kind === "use-item") {
-      const itemKind = this.staged.itemKind;
-      const label = itemKind === "medkit" ? "Confirm Medkit" : "Confirm Flash";
-      const mode: ActionMode =
-        itemKind === "medkit" ? "confirm-medkit" : "confirm-flashbang";
-      return [{ mode, label, fill: COLOR.buttonBg }];
-    }
-    if (this.staged?.kind === "reload") {
-      return [
-        {
-          mode: "confirm-reload",
-          label: "Confirm Reload",
-          fill: COLOR.buttonBg,
-        },
-      ];
-    }
-    // No stage. Prefer enemy-targeted attack staging if applicable.
-    // Spec 0015: an enemy can be a melee target (adjacent + AP) or a
-    // pistol target (LoS + AP + ammo) or both — surface up to two
-    // buttons in the existing two-button layout.
-    if (this.selection.kind === "enemy") {
-      const target = this.state.enemies.find(
-        (e) => e.id === (this.selection as { id: string }).id,
-      );
-      if (target) {
-        const slots: ActionSlot[] = [];
-        const dist =
-          Math.abs(target.position.col - this.state.protagonist.position.col) +
-          Math.abs(target.position.row - this.state.protagonist.position.row);
-        const canMelee =
-          dist === 1 &&
-          this.state.protagonist.currentAP >= balance.ATTACK_AP_COST;
-        const pistolCost = pistolApCost(this.state.traits);
-        const canPistol =
-          this.state.protagonist.pistolAmmo > 0 &&
-          this.state.protagonist.currentAP >= pistolCost &&
-          hasLoS(
-            this.state.protagonist.position,
-            target.position,
-            this.state.map,
-          );
-        if (canMelee && canPistol) {
-          // The label carries the AP cost; tier is read from the halo.
-          slots.push({
-            mode: "stage-attack",
-            label: `Melee ${balance.ATTACK_AP_COST}`,
-            fill: COLOR.buttonBgAttack,
-          });
-          slots.push({
-            mode: "stage-pistol",
-            label: `Pistol ${pistolCost}`,
-            fill: COLOR.buttonBgAttack,
-          });
-        } else if (canMelee) {
-          slots.push({
-            mode: "stage-attack",
-            label: `Attack (${balance.ATTACK_AP_COST} AP)`,
-            fill: COLOR.buttonBgAttack,
-          });
-        } else if (canPistol) {
-          // No tier word: the projected halo + label-below-target carries it.
-          slots.push({
-            mode: "stage-pistol",
-            label: `Pistol (${pistolCost} AP)`,
-            fill: COLOR.buttonBgAttack,
-          });
-        }
-        if (slots.length > 0) return slots;
-      }
-    }
-    // Otherwise — protagonist selected and no stage — surface
-    // reload/item-use buttons. Reload takes priority over the second
-    // item slot when both compete, since shooting back is more
-    // critical than throwing a flashbang.
-    if (this.selection.kind === "protagonist") {
-      const slots: ActionSlot[] = [];
-      const inv = this.state.protagonist.inventory;
-      const p = this.state.protagonist;
-      const canReload =
-        p.pistolAmmo === 0 &&
-        p.pistolMagazines > 0 &&
-        p.currentAP >= balance.RELOAD_AP_COST;
-      const canMedkit =
-        inv.medkit > 0 &&
-        !this.state.traits.includes("vigilant") &&
-        p.currentAP >= balance.USE_ITEM_AP_COST &&
-        p.currentHP < p.maxHP;
-      const canFlash =
-        inv.flashbang > 0 && p.currentAP >= balance.USE_ITEM_AP_COST;
-      if (canReload) {
-        slots.push({
-          mode: "stage-reload",
-          label: `Reload (${balance.RELOAD_AP_COST})`,
-          fill: COLOR.buttonBg,
-        });
-      }
-      // Spec 0015: cap at 2 slots. Priority: reload > medkit > flashbang.
-      if (canMedkit && slots.length < 2) {
-        slots.push({
-          mode: "stage-medkit",
-          label:
-            slots.length === 0
-              ? `Medkit (${balance.USE_ITEM_AP_COST} AP)`
-              : `Med ×${inv.medkit}`,
-          fill: COLOR.buttonBg,
-        });
-      }
-      if (canFlash && slots.length < 2) {
-        slots.push({
-          mode: "stage-flashbang",
-          label:
-            slots.length === 0
-              ? `Flash (${balance.USE_ITEM_AP_COST} AP)`
-              : `Flash ×${inv.flashbang}`,
-          fill: COLOR.buttonBg,
-        });
-      }
-      return slots;
-    }
-    return [];
+  private drawActionButton(button: PanelButton, action: ActionOption): void {
+    this.drawPanelButton(button, {
+      text: `${ACTION_LABEL[action.id]}\n${action.cost} AP ×${action.count}`,
+      fill: COLOR.actionBg,
+      stroke: action.staged
+        ? { width: 3, color: COLOR.stagedHaloStroke }
+        : { width: 1, color: COLOR.actionBorder },
+      dimmed: action.blocked !== null,
+    });
+  }
+
+  private drawPanelButton(button: PanelButton, look: PanelButtonLook): void {
+    // The whole area dims while the player has to wait.
+    const alpha = look.dimmed || !this.isPlayersMoment ? DIMMED_ALPHA : 1;
+    button.rect
+      .setFillStyle(look.fill)
+      .setStrokeStyle(look.stroke.width, look.stroke.color)
+      .setAlpha(alpha);
+    button.label.setText(look.text).setAlpha(alpha);
+    button.dot.setVisible(look.dot ?? false);
   }
 
   // ----- Input handling -----
@@ -1337,177 +1094,129 @@ export class RunScene extends Phaser.Scene {
       tile.col === protagonist.col && tile.row === protagonist.row;
 
     if (onProtagonist) {
-      this.setSelection({ kind: "protagonist" });
-      this.clearStaged();
+      this.select({ kind: "protagonist" });
       return;
     }
 
-    // Enemy tap?
     const enemy = this.state.enemies.find(
       (e) => e.position.col === tile.col && e.position.row === tile.row,
     );
     if (enemy) {
-      // If the enemy is already staged for attack and we tap them again → commit.
-      if (
-        this.staged?.kind === "attack" &&
-        this.staged.targetId === enemy.id &&
-        this.state.activeTurn === "player"
-      ) {
+      const isStaged =
+        this.staged?.kind === "attack" && this.staged.targetId === enemy.id;
+      if (isStaged && this.state.activeTurn === "player") {
         this.commitStagedAttack();
         return;
       }
-      // Spec 0015: same second-tap-commit behavior for pistol.
-      if (
-        this.staged?.kind === "attack-pistol" &&
-        this.staged.targetId === enemy.id &&
-        this.state.activeTurn === "player"
-      ) {
-        this.commitStagedPistol();
-        return;
-      }
-      this.setSelection({ kind: "enemy", id: enemy.id });
-      this.clearStaged();
+      // A marked enemy is one the weapon in hand can hit now.
+      const canHit = this.options().marks.some((m) => m.enemyId === enemy.id);
+      this.select(
+        { kind: "enemy", id: enemy.id },
+        canHit ? { kind: "attack", targetId: enemy.id } : null,
+      );
       return;
     }
 
-    // During enemy turn, taps still update selection (read-only).
-    if (this.state.activeTurn === "enemy") {
-      this.setSelection({ kind: "tile", pos: tile });
-      this.clearStaged();
-      return;
-    }
-
-    if (this.moveCost(tile) === null) {
-      this.setSelection({ kind: "tile", pos: tile });
-      this.clearStaged();
-      return;
-    }
-
+    // During the enemy turn, taps still update the selection (read-only).
+    const canMove =
+      this.state.activeTurn === "player" && moveCost(this.state, tile) !== null;
     if (
+      canMove &&
       this.staged?.kind === "move" &&
       this.staged.pos.col === tile.col &&
       this.staged.pos.row === tile.row
     ) {
       this.commitStagedMove();
-    } else {
-      this.staged = { kind: "move", pos: tile };
-      this.setSelection({ kind: "tile", pos: tile });
-      this.refreshStagedHalo();
-      this.refreshActionButton();
+      return;
     }
+    this.select(
+      { kind: "tile", pos: tile },
+      canMove ? { kind: "move", pos: tile } : null,
+    );
   }
 
-  private setSelection(sel: Selection): void {
-    this.selection = sel;
+  /** Select something and replace whatever was staged. */
+  private select(
+    selection: Selection,
+    staged: StagedAction | null = null,
+  ): void {
+    this.selection = selection;
+    this.staged = staged;
+    this.refusedAction = null;
     this.refreshPanel();
   }
 
-  private clearStaged(): void {
-    this.staged = null;
-    this.refreshStagedHalo();
-    this.refreshActionButton();
+  private tapWeapon(id: CarriedWeaponId): void {
+    this.clearPanelMessages();
+    if (id !== this.state.protagonist.weaponInHand) {
+      const result = putWeaponInHand(this.state, id);
+      if (!result.ok) return;
+      this.state = result.state;
+      this.staged = null;
+      this.refreshMarks();
+    }
+    this.refreshPanel();
   }
 
-  /**
-   * Click handler for the panel action buttons. Slot 1 is the primary
-   * button (`actionRect`); slot 2 is the optional secondary button
-   * (`actionRect2`) used by the two-item layout. Dispatch is by the
-   * mode currently held in the corresponding `currentActionMode` /
-   * `currentActionMode2` field, set by `refreshActionButton`.
-   */
-  private handleActionButton(slot: 1 | 2): void {
-    if (this.isInputLocked) return;
-    const mode = slot === 1 ? this.currentActionMode : this.currentActionMode2;
-    switch (mode) {
-      case "confirm-move":
+  /** Tap on an action button: explain, stage, or carry out what is staged. */
+  private tapAction(index: number): void {
+    const action = this.options().actions[index];
+    if (!action) return;
+    this.clearPanelMessages();
+    if (action.blocked !== null) {
+      this.refusedAction = action.id;
+    } else if (action.staged) {
+      this.confirmStaged();
+      return;
+    } else {
+      this.staged = { kind: action.id };
+    }
+    this.refreshPanel();
+  }
+
+  /** Drop the refusal and any hint, so the line answers the latest tap. */
+  private clearPanelMessages(): void {
+    this.refusedAction = null;
+    this.transientPanelHintUntil = 0;
+  }
+
+  private confirmStaged(): void {
+    if (!this.staged) return;
+    this.clearPanelMessages();
+    switch (this.staged.kind) {
+      case "move":
         this.commitStagedMove();
         break;
-      case "confirm-attack":
+      case "attack":
         this.commitStagedAttack();
         break;
-      case "stage-attack":
-        if (this.selection.kind === "enemy") {
-          this.staged = { kind: "attack", targetId: this.selection.id };
-          this.refreshStagedHalo();
-          this.refreshActionButton();
-        }
+      case "reload":
+        this.applyAction(reloadPistol(this.state));
         break;
-      case "stage-medkit":
-        this.staged = { kind: "use-item", itemKind: "medkit" };
-        this.refreshActionButton();
+      case "medkit":
+        this.applyAction(useMedkit(this.state));
         break;
-      case "stage-flashbang":
-        this.staged = { kind: "use-item", itemKind: "flashbang" };
-        this.refreshActionButton();
-        break;
-      case "confirm-medkit":
-        this.commitUseMedkit();
-        break;
-      case "confirm-flashbang":
+      case "flashbang":
         this.commitUseFlashbang();
-        break;
-      case "stage-pistol":
-        if (this.selection.kind === "enemy") {
-          this.staged = {
-            kind: "attack-pistol",
-            targetId: this.selection.id,
-          };
-          this.refreshStagedHalo();
-          this.refreshActionButton();
-        }
-        break;
-      case "confirm-pistol":
-        this.commitStagedPistol();
-        break;
-      case "stage-reload":
-        this.staged = { kind: "reload" };
-        this.refreshActionButton();
-        break;
-      case "confirm-reload":
-        this.commitStagedReload();
-        break;
-      case "hidden":
         break;
     }
   }
 
-  // ----- Item use commits (spec 0010) -----
-
-  private commitUseMedkit(): void {
-    if (this.staged?.kind !== "use-item" || this.staged.itemKind !== "medkit")
-      return;
-    if (this.state.activeTurn !== "player") return;
-    const result = useMedkit(this.state);
-    if (!result.ok) {
-      // Preserve the staged item for "insufficient-ap" / "no-item" — the
-      // player can still cancel by tapping elsewhere. `at-full-hp` clears
-      // the stage so the user isn't stuck with a button that won't fire.
-      if (result.reason === "at-full-hp") {
-        this.staged = null;
-        this.refreshAll();
-      }
-      return;
-    }
-    this.state = result.state;
+  /** Adopt the result of a reload or item, and drop the stage either way. */
+  private applyAction(
+    result: { ok: true; state: RunState } | { ok: false },
+  ): void {
+    if (result.ok) this.state = result.state;
     this.staged = null;
     this.refreshAll();
   }
 
   private commitUseFlashbang(): void {
-    if (
-      this.staged?.kind !== "use-item" ||
-      this.staged.itemKind !== "flashbang"
-    )
-      return;
-    if (this.state.activeTurn !== "player") return;
     const result = useFlashbang(this.state);
-    if (!result.ok) return;
-    this.state = result.state;
-    this.staged = null;
-    if (result.stunned === 0) {
+    if (result.ok && result.stunned === 0) {
       this.showTransientPanelHint("No enemies in range");
     }
-    this.refreshAll();
+    this.applyAction(result);
   }
 
   /**
@@ -1540,8 +1249,7 @@ export class RunScene extends Phaser.Scene {
     const target = this.staged.pos;
     const result = commitMove(this.state, target);
     if (!result.ok) return;
-    this.staged = null;
-    this.setSelection({ kind: "protagonist" });
+    this.select({ kind: "protagonist" });
     this.startPlayerMoveAnimation(result.path, result.state);
   }
 
@@ -1556,7 +1264,8 @@ export class RunScene extends Phaser.Scene {
     }
     this.isAnimating = true;
     this.targetingLayer.removeAll(true);
-    this.refreshActionButton();
+    this.refreshMarks();
+    this.refreshPanel();
     this.advancePlayerStep(path, finalState, 1);
   }
 
@@ -1686,43 +1395,47 @@ export class RunScene extends Phaser.Scene {
     if (this.state.activeTurn !== "player") return;
     if (this.isAnimating) return;
     const targetId = this.staged.targetId;
+    const targetBefore = this.state.enemies.find((e) => e.id === targetId);
+    const weaponId = this.state.protagonist.weaponInHand;
     const result = commitAttack(this.state, {
       attackerSide: "player",
-      weaponId: this.state.protagonist.weaponId,
+      weaponId,
       targetId,
     });
-    if (!result.ok) return;
+    if (!result.ok || !targetBefore) return;
     this.state = result.state;
-    this.staged = null;
-    // If the target survived, keep them selected so the player can chain
-    // hits without re-tapping; if killed, reset to protagonist.
-    if (result.killed) {
-      this.setSelection({ kind: "protagonist" });
-    }
     this.isAnimating = true;
+    // A surviving target stays selected with nothing staged.
+    this.select(
+      result.killed ? { kind: "protagonist" } : { kind: "enemy", id: targetId },
+    );
+    // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
+    if ((getWeapon(weaponId)?.range ?? 1) > 1) {
+      this.drawShotAnimationFrom(
+        this.state.protagonist.position,
+        targetBefore.position,
+      );
+    }
     const targetSprite = this.enemySprites.get(targetId);
-    if (targetSprite) {
-      // Spec 0010: a stunned-and-hit alien must restore to grey, not red,
-      // so resolve the post-flash color from current state at flash-end.
-      const targetEnemy = this.state.enemies.find((e) => e.id === targetId);
-      const restoreColor = targetEnemy
-        ? this.enemyFillColor(targetEnemy)
-        : COLOR.enemyMelee;
-      this.flashSprite(targetSprite, restoreColor);
+    if (!result.hit) {
+      this.drawMissFloater(targetBefore.position);
+    } else if (targetSprite) {
+      // Spec 0010: a stunned-and-hit alien must restore to grey, not red.
+      this.flashSprite(targetSprite, this.enemyFillColor(targetBefore));
     }
     this.finishPlayerAttack(targetId, result.killed);
   }
 
   /**
-   * Shared tail of both attack commits. Enemy sprites are refreshed only
-   * once the flash ends: doing it earlier would reset the flash and
+   * End of a player attack. Enemy sprites are refreshed only once the
+   * flash ends: doing it earlier would reset the flash and
    * despawn a killed enemy before the hit is seen.
    */
   private finishPlayerAttack(targetId: string, killed: boolean): void {
     if (killed) this.emptyEnemyHpBar(targetId);
+    this.refreshMarks();
     this.refreshHpBars();
     this.refreshHUD();
-    this.refreshPanel();
     this.time.delayedCall(FLASH_MS, () => {
       this.isAnimating = false;
       this.refreshAll();
@@ -1730,66 +1443,6 @@ export class RunScene extends Phaser.Scene {
       // so it's safe even if the killed enemy wasn't the commander.
       this.checkAndApplyRunEnd();
     });
-  }
-
-  // ----- Pistol commits (spec 0015) -----
-
-  private commitStagedPistol(): void {
-    if (this.staged?.kind !== "attack-pistol") return;
-    if (this.state.activeTurn !== "player") return;
-    if (this.isAnimating) return;
-    const targetId = this.staged.targetId;
-    const targetBefore = this.state.enemies.find((e) => e.id === targetId);
-    const result = commitAttack(this.state, {
-      attackerSide: "player",
-      weaponId: "pistol",
-      targetId,
-    });
-    if (!result.ok) return;
-    this.state = result.state;
-    this.staged = null;
-    if (result.killed) {
-      this.setSelection({ kind: "protagonist" });
-    }
-    this.isAnimating = true;
-    // Always draw the shot-line from the protagonist to the target,
-    // regardless of hit/miss — same affordance as enemy ranged attacks
-    // (spec 0012).
-    if (targetBefore) {
-      this.drawShotAnimationFrom(
-        this.state.protagonist.position,
-        targetBefore.position,
-      );
-    }
-    if (result.hit) {
-      const targetSprite = this.enemySprites.get(targetId);
-      if (targetSprite) {
-        const targetEnemy = this.state.enemies.find((e) => e.id === targetId);
-        const restoreColor = targetEnemy
-          ? this.enemyFillColor(targetEnemy)
-          : COLOR.enemyMelee;
-        this.flashSprite(targetSprite, restoreColor);
-      }
-    } else if (targetBefore) {
-      this.drawMissFloater(targetBefore.position);
-    }
-    this.finishPlayerAttack(targetId, result.killed);
-  }
-
-  private commitStagedReload(): void {
-    if (this.staged?.kind !== "reload") return;
-    if (this.state.activeTurn !== "player") return;
-    const result = reloadPistol(this.state);
-    if (!result.ok) {
-      // Defensive: the action button should only have surfaced when
-      // reload was viable. If it isn't, just clear the stage.
-      this.staged = null;
-      this.refreshAll();
-      return;
-    }
-    this.state = result.state;
-    this.staged = null;
-    this.refreshAll();
   }
 
   /**
@@ -1831,8 +1484,7 @@ export class RunScene extends Phaser.Scene {
     if (this.isInputLocked) return;
     if (this.state.activeTurn !== "player") return;
     this.state = advanceTurn(this.state);
-    this.staged = null;
-    this.setSelection({ kind: "protagonist" });
+    this.select({ kind: "protagonist" });
     this.refreshTurnIndicator();
     this.refreshEndTurnVisual();
     this.refreshTargeting();
@@ -1965,7 +1617,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.state = advanceTurn(this.state);
-    this.setSelection({ kind: "protagonist" });
+    this.select({ kind: "protagonist" });
     this.refreshAll();
     // Spec 0011: rooftop "survive N turns" win check fires at the start
     // of a fresh player turn; that's right here. Lobby win is checked

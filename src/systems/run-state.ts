@@ -33,6 +33,7 @@ import { bfs } from "./pathfind";
 import { generateMap } from "./procgen";
 import { createRng, type Rng } from "./rng";
 import type { TraitId } from "./trait";
+import type { CarriedWeaponId } from "./weapon";
 
 export type ActiveTurn = "player" | "enemy";
 
@@ -52,7 +53,8 @@ export interface RunState {
     maxAP: number;
     currentHP: number;
     maxHP: number;
-    weaponId: string;
+    /** Spec 0019 — the weapon the protagonist attacks with now. */
+    weaponInHand: CarriedWeaponId;
     inventory: Inventory;
     /**
      * Spec 0013 — Hypochondriac penalty state. `pending` arms when
@@ -64,6 +66,8 @@ export interface RunState {
      */
     hypochondriacPenaltyPending: boolean;
     hypochondriacTriggeredThisMap: boolean;
+    /** Spec 0019 — true on the turn the penalty was taken, to explain it. */
+    hypochondriacPenaltyThisTurn: boolean;
     /**
      * Spec 0015 — pistol ammo state. `pistolAmmo` is the round count
      * currently in the chamber; `pistolMagazines` is the number of
@@ -158,10 +162,11 @@ export function createRunStateFromMap(opts: {
       maxAP: balance.MAX_AP,
       currentHP: balance.PROTAGONIST_HP,
       maxHP: balance.PROTAGONIST_HP,
-      weaponId: "improvised-melee",
+      weaponInHand: "pistol",
       inventory,
       hypochondriacPenaltyPending: false,
       hypochondriacTriggeredThisMap: false,
+      hypochondriacPenaltyThisTurn: false,
       // Spec 0015: pistol starting state. Default 1 magazine; Resourceful
       // adds a second per GDD §6.2.
       pistolAmmo: balance.PISTOL_MAG_SIZE,
@@ -297,6 +302,13 @@ export function planMove(state: RunState, target: TilePos): PlanMoveResult {
   return { ok: true, path, cost };
 }
 
+/** AP cost of moving to `target`, or null when it is not reachable. */
+export function moveCost(state: RunState, target: TilePos): number | null {
+  const plan = planMove(state, target);
+  // A zero-cost move is the protagonist's own tile: nowhere to go.
+  return plan.ok && plan.cost > 0 ? plan.cost : null;
+}
+
 /**
  * Move the protagonist to `target`, deducting AP. Returns a new state on
  * success along with the BFS path the protagonist traversed; the input
@@ -350,7 +362,7 @@ export function advanceTurn(state: RunState): RunState {
   // the same map doesn't re-arm.
   const consumePenalty = state.protagonist.hypochondriacPenaltyPending;
   const refilledAP = consumePenalty
-    ? Math.max(0, state.protagonist.maxAP - 1)
+    ? Math.max(0, state.protagonist.maxAP - balance.HYPOCHONDRIAC_AP_PENALTY)
     : state.protagonist.maxAP;
   return {
     ...state,
@@ -362,6 +374,7 @@ export function advanceTurn(state: RunState): RunState {
       hypochondriacPenaltyPending: false,
       hypochondriacTriggeredThisMap:
         state.protagonist.hypochondriacTriggeredThisMap || consumePenalty,
+      hypochondriacPenaltyThisTurn: consumePenalty,
     },
   };
 }
@@ -425,6 +438,15 @@ export function useMedkit(state: RunState): UseItemResult {
   };
 }
 
+/** The enemies a flashbang used now would stun: the adjacent ones. */
+export function enemiesInFlashbangReach(state: RunState): Enemy[] {
+  const { col, row } = state.protagonist.position;
+  return state.enemies.filter(
+    (e) =>
+      Math.abs(e.position.col - col) + Math.abs(e.position.row - row) === 1,
+  );
+}
+
 /**
  * Stun every enemy in the protagonist's 4-neighborhood for one enemy
  * turn (`stunnedTurns = 1`). Decrement `inventory.flashbang` and
@@ -438,19 +460,13 @@ export function useFlashbang(state: RunState): UseItemResult {
   if (p.currentAP < balance.USE_ITEM_AP_COST) {
     return { ok: false, reason: "insufficient-ap" };
   }
-  let stunnedCount = 0;
-  const nextEnemies = state.enemies.map((e) => {
-    const dx = Math.abs(e.position.col - p.position.col);
-    const dy = Math.abs(e.position.row - p.position.row);
-    if (dx + dy === 1) {
-      stunnedCount++;
-      return { ...e, stunnedTurns: 1 };
-    }
-    return e;
-  });
+  const stunned = enemiesInFlashbangReach(state);
+  const nextEnemies = state.enemies.map((e) =>
+    stunned.includes(e) ? { ...e, stunnedTurns: 1 } : e,
+  );
   return {
     ok: true,
-    stunned: stunnedCount,
+    stunned: stunned.length,
     state: {
       ...state,
       enemies: nextEnemies,
@@ -508,7 +524,9 @@ export function transitionToDay2(
         : state.protagonist.maxAP,
       hypochondriacPenaltyPending: false,
       hypochondriacTriggeredThisMap: false,
-      // currentHP and inventory carry forward — players keep what they earned.
+      hypochondriacPenaltyThisTurn: false,
+      // currentHP, inventory and the weapon in hand carry forward — players
+      // keep what they earned and chose.
     },
   };
 }
@@ -553,6 +571,30 @@ export function checkRunEnd(state: RunState): RunState {
     }
   }
   return state;
+}
+
+// ----- Weapon in hand (spec 0019) -----
+
+export type PutWeaponInHandResult =
+  | { ok: true; state: RunState }
+  | { ok: false; reason: "not-player-turn" | "run-ended" };
+
+/**
+ * Change the weapon in hand. Free, and allowed even when the weapon cannot
+ * attack now, so the player can prepare for the next turn.
+ */
+export function putWeaponInHand(
+  state: RunState,
+  weaponInHand: CarriedWeaponId,
+): PutWeaponInHandResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+  if (state.activeTurn !== "player") {
+    return { ok: false, reason: "not-player-turn" };
+  }
+  return {
+    ok: true,
+    state: { ...state, protagonist: { ...state.protagonist, weaponInHand } },
+  };
 }
 
 // ----- Pistol (spec 0015) -----

@@ -57,5 +57,5 @@ Tile rendering, pathfinding, enemy logic, and any other game code remain in worl
 **2026-12-25, checked against the code:**
 
 - `deathOverlay` is now `runEndOverlay`, which covers wins and losses.
-- `RunScene` calls `setScrollFactor(0)` on 16 lines, past the threshold of about 15 set in Follow-ups for reconsidering a separate UI camera. That review has not happened.
+- The scenes call `setScrollFactor(0)` on 15 lines (14 in `RunScene`), at the threshold of about 15 set in Follow-ups for reconsidering a separate UI camera. That review has not happened.
 - Follow-ups says generated maps mostly overflow both axes. In a sample of 5,000 seeds they almost always fit vertically (0.5% did not) and about half overflowed horizontally (48%), so the asymmetric case is common.

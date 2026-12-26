@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-25 — One weapon in hand, and every action always on screen
+
+Spec 0019 is built: the map marks every enemy the weapon in hand can hit with four pips, and the panel holds two permanent rows of buttons that dim and explain themselves instead of vanishing. Attacking takes two taps instead of three. One pure function, `playerOptions`, now decides everything the player is offered, so the scene lost most of its panel logic and those rules have tests. The surprise was drawing order: the protagonist's HP bar would have clipped the pips of an enemy directly above, so pips are drawn over the units and rings under them. **Next:** the manual play-test on desktop and iPhone, then ticket 08, which touches the same code.
+
 ## 2026-12-25 — Buttons and text are big enough for a phone
 
 Ticket 07 is fixed in code: every button responds over its whole area and at least 44x44 px, and all text a player needs is at least 14 px. Two panel buttons now stack instead of sitting side by side, because readable labels do not fit in half the width. The surprise was the map: at 14 px the exit captions ran off the screen and the hit-chance labels covered move costs, so both had to move. Hit-chance labels of neighbouring enemies still overlap, which ticket 08 now covers. **Next:** check it on a real iPhone, then answer the question in ticket 08.

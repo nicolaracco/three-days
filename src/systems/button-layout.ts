@@ -31,27 +31,41 @@ export function touchTarget(visual: Size): Rect {
   };
 }
 
+export interface ActionAreaRects {
+  weapons: Rect[];
+  /** Reload, Medkit and Flashbang, in that order. */
+  actions: Rect[];
+  confirm: Rect;
+}
+
+const ACTION_COUNT = 3;
+
 /**
- * Screen positions of the panel's action buttons, first action on top. The
- * panel has room for at most two. They stack because two side by side are too
- * narrow for labels at the minimum text size.
+ * Screen positions of the action area's buttons: a row of weapons, then a row
+ * of actions that ends with Confirm. The space above the rows holds the panel's detail line.
  */
-export function actionButtonRects(count: number): Rect[] {
-  const width = viewport.ACTION_BUTTON_WIDTH;
-  const height = viewport.ACTION_BUTTON_HEIGHT;
-  const x =
-    viewport.WORKING_WIDTH - width - viewport.ACTION_BUTTON_MARGIN_RIGHT;
+export function actionAreaRects(weaponCount: number): ActionAreaRects {
   const panelY = viewport.WORKING_HEIGHT - viewport.PANEL_HEIGHT;
-  if (count === 0) return [];
-  if (count === 1) {
-    const y = panelY + (viewport.PANEL_HEIGHT - height) / 2;
-    return [{ x, y, width, height }];
-  }
-  // Two buttons start near the panel's top edge, which leaves the bottom
-  // corner to the build tag.
-  const y = panelY + viewport.ACTION_BUTTON_MARGIN_TOP;
-  return [
-    { x, y, width, height },
-    { x, y: y + height + viewport.ACTION_BUTTON_GAP, width, height },
-  ];
+  const weaponsY = panelY + viewport.ACTION_AREA_MARGIN_TOP;
+  const actionsY =
+    weaponsY + viewport.ACTION_BUTTON_HEIGHT + viewport.ACTION_BUTTON_GAP;
+  const secondRow = equalRow(ACTION_COUNT + 1, actionsY);
+  return {
+    weapons: equalRow(weaponCount, weaponsY),
+    actions: secondRow.slice(0, ACTION_COUNT),
+    confirm: secondRow[ACTION_COUNT],
+  };
+}
+
+/** `count` buttons that share the panel's width equally. */
+function equalRow(count: number, y: number): Rect[] {
+  const gap = viewport.ACTION_BUTTON_GAP;
+  const left = viewport.ACTION_AREA_MARGIN_X;
+  const width = (viewport.WORKING_WIDTH - 2 * left - gap * (count - 1)) / count;
+  return Array.from({ length: count }, (_, i) => ({
+    x: left + i * (width + gap),
+    y,
+    width,
+    height: viewport.ACTION_BUTTON_HEIGHT,
+  }));
 }

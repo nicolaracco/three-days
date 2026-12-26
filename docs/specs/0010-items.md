@@ -218,3 +218,4 @@ The user opens the preview URL, walks to a green square on the floor, sees the p
 - Starting inventory: superseded by [spec 0013](0013-traits.md).
 - Two buttons: the spec puts them side by side at 62 by 36. Since 2026-12-25 they stack at 132 by 44, because labels of 14 px do not fit side by side: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Button labels: shortened by commit `f077aad`. See [spec 0018](0018-run-flow-and-panel-actions.md).
+- Item buttons: superseded on 2026-12-25 by [spec 0019](0019-weapon-in-hand-and-action-area.md). Medkit and Flashbang are always in the panel, with cost and count, dimmed when they cannot be used. This replaces the hidden button at full HP and the two stacked buttons above.

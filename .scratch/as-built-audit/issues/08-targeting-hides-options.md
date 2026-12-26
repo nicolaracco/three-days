@@ -9,7 +9,7 @@ Found by reading the code:
 
 - Hit-chance marks stay on screen during the enemy turn, and the Vigilant overlay goes stale while ranged aliens move.
 - A tap outside the map does not cancel a staged action (spec 0002).
-- The wasted-flashbang hint stays up when the selection changes (spec 0010).
+- The wasted-flashbang hint stays up when the selection changes (spec 0010). If the protagonist reaches an exit within its 1.5 seconds, it also covers the objective at the start of Day 2, because the restart drops the timer that clears it.
 
 - [ ] Hit-chance marks clear when the player turn ends, and the Vigilant overlay follows moving enemies.
 - [ ] A tap outside the map cancels the staged action, and changing selection clears the hint.
