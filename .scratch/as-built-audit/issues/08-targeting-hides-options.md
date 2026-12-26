@@ -1,6 +1,6 @@
 # 08: Marks, taps and hints go stale
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** None
 
 **What to build:** what the map and panel show always matches the current state, and a tap outside the map cancels a staged action.
@@ -48,7 +48,9 @@ Checked in Chromium at 360x640 by a script that failed before the fix: marks and
 
 Left for a human, on desktop and iPhone Safari portrait on the preview URL, then set this to `resolved`:
 
-- [ ] End a turn with enemies marked. The marks go, and come back on your turn.
-- [ ] As Vigilant, the red overlay moves with a ranged alien.
-- [ ] On Day 2, stage a move and tap above the map. The stage is dropped.
-- [ ] Waste a flashbang, then tap a tile. The hint is replaced at once.
+- [x] End a turn with enemies marked. The marks go, and come back on your turn.
+- [x] As Vigilant, the red overlay moves with a ranged alien.
+- [x] On Day 2, stage a move and tap above the map. The stage is dropped.
+- [x] Waste a flashbang, then tap a tile. The hint is replaced at once.
+
+**2026-12-26:** The maintainer tested it and reported no issues. Taps on the HUD and on the panel outside its buttons keep doing nothing: a tap on a wall or on floor out of reach also drops the stage, so there is somewhere to cancel even when the map fills its area.
