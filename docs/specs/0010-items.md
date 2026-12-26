@@ -214,7 +214,7 @@ The user opens the preview URL, walks to a green square on the floor, sees the p
 - Items per map: the spec expects at least one on every map. In 5,000 seeds, 152 maps had none. The test covers seeds 1 to 30 only: [ticket 10](../../.scratch/as-built-audit/issues/10-gdd-vs-game-decisions.md).
 - Medkit at full HP: the spec keeps the button visible and lets the use fail silently. The button has been hidden at full HP since commit `eb6f0df`. The medkit is not consumed; the play-test line that says it is contradicts the acceptance criterion.
 - Stun marker: the spec describes both a yellow marker and a grey tint. The code uses the tint.
-- Wasted flashbang hint: the spec says a new selection replaces it. The hint stays for its full 1.5 seconds: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Wasted flashbang hint: the spec says a new selection replaces it. The hint stayed for its full 1.5 seconds. Fixed on 2026-12-26: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Starting inventory: superseded by [spec 0013](0013-traits.md).
 - Two buttons: the spec puts them side by side at 62 by 36. Since 2026-12-25 they stack at 132 by 44, because labels of 14 px do not fit side by side: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Button labels: shortened by commit `f077aad`. See [spec 0018](0018-run-flow-and-panel-actions.md).

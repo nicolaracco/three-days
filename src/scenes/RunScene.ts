@@ -278,12 +278,11 @@ export class RunScene extends Phaser.Scene {
   private actionButtons: PanelButton[] = [];
   private confirmButton!: PanelButton;
   /**
-   * Spec 0010: when set to a non-zero scene-time value, `refreshPanel`
-   * renders the transient hint string instead of the selection-derived
-   * content. Cleared by a `delayedCall` after `TRANSIENT_HINT_MS`.
+   * Spec 0010: while set, `refreshPanel` renders this instead of the detail
+   * line. Cleared by its timer or by the player's next tap.
    */
-  private transientPanelHintUntil = 0;
-  private transientPanelHint = "";
+  private transientPanelHint: string | null = null;
+  private transientPanelHintTimer: Phaser.Time.TimerEvent | null = null;
 
   private orientationOverlay!: Phaser.GameObjects.Container;
   /**
@@ -1001,8 +1000,7 @@ export class RunScene extends Phaser.Scene {
   private refreshPanel(): void {
     const options = this.options();
     // Spec 0010: a live transient hint (a wasted flashbang) comes first.
-    const hasHint = this.time.now < this.transientPanelHintUntil;
-    this.detailText.setText(hasHint ? this.transientPanelHint : options.detail);
+    this.detailText.setText(this.transientPanelHint ?? options.detail);
     options.weapons.forEach((weapon, i) =>
       this.drawWeaponButton(this.weaponButtons[i], weapon),
     );
@@ -1082,6 +1080,8 @@ export class RunScene extends Phaser.Scene {
         this.gridCfg,
       )
     ) {
+      // ADR-0008: a tap outside any target cancels what is staged.
+      this.select({ kind: "protagonist" });
       return;
     }
     const tile = pixelToTile(px, this.gridCfg);
@@ -1142,7 +1142,7 @@ export class RunScene extends Phaser.Scene {
   ): void {
     this.selection = selection;
     this.staged = staged;
-    this.refusedAction = null;
+    this.clearPanelMessages();
     this.refreshPanel();
   }
 
@@ -1177,7 +1177,9 @@ export class RunScene extends Phaser.Scene {
   /** Drop the refusal and any hint, so the line answers the latest tap. */
   private clearPanelMessages(): void {
     this.refusedAction = null;
-    this.transientPanelHintUntil = 0;
+    this.transientPanelHint = null;
+    this.transientPanelHintTimer?.remove();
+    this.transientPanelHintTimer = null;
   }
 
   private confirmStaged(): void {
@@ -1225,19 +1227,16 @@ export class RunScene extends Phaser.Scene {
    * the hint window override it (the user's most recent action wins).
    */
   private showTransientPanelHint(text: string): void {
+    this.clearPanelMessages();
     this.transientPanelHint = text;
-    this.transientPanelHintUntil = this.time.now + TRANSIENT_HINT_MS;
-    this.refreshPanel();
-    this.time.delayedCall(TRANSIENT_HINT_MS, () => {
-      // Only refresh if we haven't been overridden by another hint or a
-      // selection change. The until-timestamp tells us whether we're
-      // still the most recent hint.
-      if (this.time.now >= this.transientPanelHintUntil) {
-        this.transientPanelHintUntil = 0;
-        this.transientPanelHint = "";
+    this.transientPanelHintTimer = this.time.delayedCall(
+      TRANSIENT_HINT_MS,
+      () => {
+        this.transientPanelHint = null;
         this.refreshPanel();
-      }
-    });
+      },
+    );
+    this.refreshPanel();
   }
 
   // ----- Player move -----
@@ -1485,6 +1484,7 @@ export class RunScene extends Phaser.Scene {
     if (this.state.activeTurn !== "player") return;
     this.state = advanceTurn(this.state);
     this.select({ kind: "protagonist" });
+    this.refreshMarks();
     this.refreshTurnIndicator();
     this.refreshEndTurnVisual();
     this.refreshTargeting();
@@ -1524,6 +1524,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     if (result.kind === "moved") {
+      this.refreshLosCones();
       this.refreshEnemySprites();
       this.refreshHpBars();
       if (this.selection.kind === "enemy") this.refreshPanel();

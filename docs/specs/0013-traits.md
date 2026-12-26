@@ -204,7 +204,7 @@ A user opens the preview URL, lands on the new `TraitsScene` after pressing Star
 - Gated exit: a protagonist without Athletic could stage a move onto it, and Confirm Move then did nothing. Fixed in [ticket 06](../../.scratch/as-built-audit/issues/06-gated-exit-can-be-staged.md).
 - Menu: the spec describes a `MenuScene` step. It had already been removed in commit `9b02f79`. See [spec 0018](0018-run-flow-and-panel-actions.md).
 - Medkit with Vigilant: the spec keeps the button visible. It has been hidden since commit `f3274a0`.
-- Vigilant overlay: the spec updates it when ranged aliens move. It is redrawn only when the enemy turn ends, so it is out of date during that turn: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Vigilant overlay: the spec updates it when ranged aliens move. It was redrawn only when the enemy turn ended. Fixed on 2026-12-26: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - Resourceful medkit: the spec has it picked up on the first move. Pickup happens only where a move ends, so the protagonist must leave the start tile and come back.
 - Cards: 332 by 82 px with names and descriptions at 14 px, not about 340 by 84 with 16 px names and 11 px descriptions: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Marksman stub: superseded by [spec 0015](0015-player-ranged-weapons.md), along with its two criteria.

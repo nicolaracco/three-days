@@ -180,6 +180,6 @@ A user opens `https://three-days.<account>.workers.dev/` on iPhone Safari portra
 - Orientation: the spec says the rotate overlay only fires on touch devices. The code had no touch check, so a landscape desktop browser was locked. Fixed in [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
 - Cost and movement: the spec uses straight-line distance and an instant move. Superseded by [spec 0016](0016-path-based-movement.md) (commit `278b76d`).
 - Events: the spec promises Phaser events for its state changes. The code has none; the scene calls the rule functions directly and replaces its state.
-- Cancel: the spec says a tap outside the map cancels a staged move. The code ignores that tap and keeps the stage: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
+- Cancel: the spec says a tap outside the map cancels a staged move. The code ignored that tap and kept the stage. Fixed on 2026-12-26: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
 - End Turn: the spec asks for a hit area of at least 44 by 44. The area was large enough but shifted right by 22 px, so the left edge of the button did not respond. Fixed on 2026-12-25, along with a HUD of 44 px and a panel of 116 px instead of 40 and 120: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Panel: the protagonist position line was replaced by the inventory line in [spec 0010](0010-items.md).

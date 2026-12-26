@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — Marks, taps and hints no longer go stale
+
+Ticket 08 is fixed in code: hit-chance marks clear when the player ends the turn, the Vigilant overlay follows ranged aliens step by step, a tap outside the map cancels what is staged, and any new selection replaces the wasted-flashbang hint. The surprise was a second bug in that hint: about one time in ten it never went away, because its timer compared itself with a different clock and sometimes lost by a hair. **Next:** a short check on desktop and iPhone, then spec 0020, the objective in the HUD.
+
 ## 2026-12-25 — One weapon in hand, and every action always on screen
 
 Spec 0019 is built: the map marks every enemy the weapon in hand can hit with four pips, and the panel holds two permanent rows of buttons that dim and explain themselves instead of vanishing. Attacking takes two taps instead of three. One pure function, `playerOptions`, now decides everything the player is offered, so the scene lost most of its panel logic and those rules have tests. The surprise was drawing order: the protagonist's HP bar would have clipped the pips of an enemy directly above, so pips are drawn over the units and rings under them. **Next:** the manual play-test on desktop and iPhone, then ticket 08, which touches the same code.
