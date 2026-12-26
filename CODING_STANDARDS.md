@@ -15,11 +15,12 @@ Read at review time. `/code-review` grades a diff against this file on its Stand
 ## Code
 
 - Every `any` carries a comment justifying it. Prefer `unknown` and narrowing.
-- Variant data is a tagged union. Classes are for Phaser scenes.
+- Variant data is a tagged union. Classes are for Phaser scenes, which share code by composition, not inheritance.
 - Tunable numbers live in `src/data/*.json`.
 - New names come from `GLOSSARY.md`. Existing identifiers that differ (`Connector`, `Day1Map` for Day 2) are not findings.
 - Tests sit beside their source: `foo.ts` and `foo.test.ts`.
 - Comments explain why.
+- A spec or ADR links to a ticket for its state, and leaves out counts that a search can give. Copies go stale.
 - A new dependency is justified in the change. If 30 lines would do, write the 30 lines.
 
 ## UI
@@ -45,4 +46,4 @@ A review cannot confirm feel by reading code. List each affected manual play-tes
 ## Scope
 
 - The diff does what its spec asks. Extra behaviour is a finding, even when it is an improvement.
-- These need explicit human approval and a GDD edit: a backend, runtime LLM, telemetry, multiplayer, accounts, quests or dialogue, tutorial pop-ups, a mid-run save, a third enemy type, a fourth weapon, half cover, procgen on Day 2.
+- These need explicit human approval and a GDD edit: a backend, runtime LLM, telemetry, multiplayer, accounts, quests, dialogue or procedural narrative, tutorial pop-ups, a mid-run save, a third enemy type, a fourth weapon, half cover, procgen on Day 2.

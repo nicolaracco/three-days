@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs the checks the preview build runs (ADR-0009), however the files were
+# edited. They read the working tree, so unstaged changes count too.
+
+if [ ! -d node_modules ]; then
+  echo "pre-commit: node_modules is missing. Run 'bun install', then commit again." >&2
+  exit 1
+fi
+
+for check in "bun run typecheck" "bun run lint" "bun test"; do
+  if ! output=$($check 2>&1); then
+    printf '%s\n\npre-commit: "%s" failed, so nothing was committed.\n' "$output" "$check" >&2
+    exit 1
+  fi
+done

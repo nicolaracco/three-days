@@ -6,3 +6,4 @@ bun.lock
 # in ways that hurt line-by-line review. ESLint still covers code.
 *.md
 .tokensave/
+.playwright-mcp/

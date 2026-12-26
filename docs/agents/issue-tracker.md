@@ -25,6 +25,8 @@ Specs and tickets for this repo are Markdown files in the repo, so a spec is rev
 - Bugs and requests that have no spec go in `.scratch/<slug>/issues/`.
 - `Status:` and `Blocked by:` lines sit near the top. Status is a triage label, then `claimed` while someone works on it, then `resolved`. A `resolved` ticket is closed and no longer blocks others.
 - Tickets split from an approved spec start as `ready-for-agent`.
+- The user typing `/implement NN` on a `needs-triage` ticket approves it. Specs still need `ready-for-agent`.
+- A built ticket with an unrecorded manual check is `ready-for-human`. It becomes `resolved` when the user reports the result, and a comment records which devices they used.
 - Comments append under a `## Comments` heading.
 
 ## When a skill says "publish to the issue tracker"
