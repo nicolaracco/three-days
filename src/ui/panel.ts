@@ -116,9 +116,10 @@ export function createPanel(
       content.weapons.forEach((weapon, i) =>
         drawButton(weapons[i], weaponLook(weapon, isWaiting), isWaiting),
       );
-      content.actions.forEach((action, i) =>
-        drawButton(actions[i], actionLook(action), isWaiting),
-      );
+      for (const action of content.actions) {
+        const button = actions[ACTION_IDS.indexOf(action.id)];
+        drawButton(button, actionLook(action), isWaiting);
+      }
       drawButton(confirm, confirmLook(content), isWaiting);
     },
   };

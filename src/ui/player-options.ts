@@ -36,8 +36,7 @@ export type Selection =
   | { kind: "enemy"; id: string };
 
 /**
- * Actions other than attacking and moving, in the order `playerOptions` gives
- * them. Each has its own button.
+ * Actions other than attacking and moving, in the order of their buttons.
  */
 export const ACTION_IDS = ["reload", "medkit", "flashbang"] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
