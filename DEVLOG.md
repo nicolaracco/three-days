@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — Every exit caption is visible
+
+Ticket 14 is fixed in code: an exit's caption moves below its tile when the HUD or the other exit's caption is in the way. The placement is now a pure function with tests, and 50,000 generated maps have no hidden caption. The surprise was scrolling: on the tallest maps an exit could be fully on screen while its caption had slid under the HUD, so the rule looks at every camera position and not just the first. **Next:** a short check on desktop and iPhone.
+
 ## 2026-12-26 — The canvas fits again after a rotation
 
 Ticket 13 is fixed: turning a phone to landscape and back now leaves the canvas at its full size, where it used to overflow and then come back at half size until a reload. Phaser rescaled from the old screen size and then recorded the new one, so it never noticed the difference; the page now tells it every new size directly. The surprise was how little the order of browser events matters with that approach: every order tried in an emulated phone gives the same result. The maintainer checked it on a real iPhone, which also closes ticket 01. **Next:** triage ticket 14.
