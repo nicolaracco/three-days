@@ -21,4 +21,4 @@
 
 - `generateMap` takes an optional chunk library, so tests can supply a poor one that forces retries.
 - The shipped chunks never overlap at three chunks, so checking all seeds could not catch a missing overlap check. A second test uses chunks that do collide.
-- The old boxed-in alien test claimed to cover the fallback "step toward the protagonist" (spec 0012), but the alien in it could never move. It now asserts idle, so the fallback has no test.
+- The old boxed-in alien test claimed to cover the fallback "step toward the protagonist" (spec 0012), but the alien in it could never move. It now asserts idle, and the fallback turned out to be unreachable: [ticket 15](15-unreachable-ranged-fallback.md).

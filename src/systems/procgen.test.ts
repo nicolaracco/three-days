@@ -31,7 +31,7 @@ function floorChunk(overrides: Partial<Chunk>): Chunk {
  * chunk and one column to its left. The west connector never matches, so
  * every map ends with two open connectors.
  */
-const staircaseEntrance = floorChunk({
+const diagonalEntrance = floorChunk({
   kind: "entrance",
   start: { col: 1, row: 1 },
   itemSlots: [{ col: 2, row: 2, kind: "flashbang" }],
@@ -41,7 +41,7 @@ const staircaseEntrance = floorChunk({
     { side: "w", col: 0, row: 1 },
   ],
 });
-const staircaseInterior = floorChunk({
+const diagonalInterior = floorChunk({
   spawnSlots: [{ col: 1, row: 1 }],
   itemSlots: [{ col: 0, row: 0, kind: "medkit" }],
   coverTiles: [{ col: 2, row: 0 }],
@@ -118,25 +118,21 @@ describe("stitch", () => {
   });
 
   test("returns null when no chunk fits the open connectors", () => {
-    const result = stitch(
-      createRng(1),
-      [deadEndEntrance, staircaseInterior],
-      2,
-    );
+    const result = stitch(createRng(1), [deadEndEntrance, diagonalInterior], 2);
     expect(result).toBeNull();
   });
 
   test("returns null when targetCount exceeds connector capacity", () => {
-    const oneConnectorEach = [
+    const oneDoorwayEach = [
       floorChunk({
         kind: "entrance",
         connectors: [{ side: "s", col: 1, row: 2 }],
       }),
       floorChunk({ connectors: [{ side: "n", col: 1, row: 0 }] }),
     ];
-    expect(stitch(createRng(1), oneConnectorEach, 2)?.placed).toHaveLength(2);
-    expect(stitch(createRng(1), oneConnectorEach, 3)).toBeNull();
-    expect(stitch(createRng(1), oneConnectorEach, 10)).toBeNull();
+    expect(stitch(createRng(1), oneDoorwayEach, 2)?.placed).toHaveLength(2);
+    expect(stitch(createRng(1), oneDoorwayEach, 3)).toBeNull();
+    expect(stitch(createRng(1), oneDoorwayEach, 10)).toBeNull();
   });
 
   test("returns null when library has no entrance chunks", () => {
@@ -223,7 +219,7 @@ describe("generateMap retries (spec 0007)", () => {
   test("recovers when an attempt picks an entrance nothing fits", () => {
     // Half of all attempts start from the dead end, so without a retry
     // about half of these seeds would throw.
-    const poor = [deadEndEntrance, staircaseEntrance, staircaseInterior];
+    const poor = [deadEndEntrance, diagonalEntrance, diagonalInterior];
     for (let s = 1; s <= 20; s++) {
       const map = generateMap(createRng(s), poor);
       expect(isFullyConnected(map, map.start)).toBe(true);
@@ -231,13 +227,13 @@ describe("generateMap retries (spec 0007)", () => {
   });
 
   test("gives up with an error when no attempt can succeed", () => {
-    const hopeless = [deadEndEntrance, staircaseInterior];
+    const hopeless = [deadEndEntrance, diagonalInterior];
     expect(() => generateMap(createRng(1), hopeless)).toThrow("gave up");
   });
 });
 
 describe("generateMap slot translation (specs 0010, 0014)", () => {
-  // Worked out by hand from the staircase layout, keyed by map height:
+  // Worked out by hand from the diagonal layout, keyed by map height:
   // 9 rows is three chunks, 12 rows is four.
   const expected: Record<number, Pick<Day1Map, "itemsOnMap" | "coverTiles">> = {
     9: {
@@ -272,8 +268,8 @@ describe("generateMap slot translation (specs 0010, 0014)", () => {
     const heights = new Set<number>();
     for (let s = 1; s <= 20; s++) {
       const map = generateMap(createRng(s), [
-        staircaseEntrance,
-        staircaseInterior,
+        diagonalEntrance,
+        diagonalInterior,
       ]);
       heights.add(map.height);
       expect(map.itemsOnMap).toEqual(expected[map.height].itemsOnMap);

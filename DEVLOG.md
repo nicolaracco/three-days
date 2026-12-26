@@ -2,7 +2,7 @@
 
 ## 2026-12-26 — The audit's missing tests are written
 
-Ticket 09 is done: the spec criteria that claimed a unit test and had none now have one, and each test was checked by breaking its rule on purpose. Play is unchanged; the only game code touched is `generateMap`, which now accepts a chunk library so a test can force its retries. The surprise was the overlap test: the shipped chunks never collide at three chunks, so checking every seed still proved nothing until a library built to collide was added. **Next:** ticket 12, line of sight and cover that work in one direction only.
+Ticket 09 is done: every spec criterion the ticket lists now has a unit test, and each test was checked by breaking its rule on purpose. Play is unchanged; the only game code touched is `generateMap`, which now accepts a chunk library so a test can force its retries. The surprise was the overlap test: the shipped chunks never collide at three chunks, so checking every seed still proved nothing until a library built to collide was added. The review also found that a ranged alien's fallback, stepping toward the protagonist, can never run; ticket 15 asks what to do with it. **Next:** ticket 12, line of sight and cover that work in one direction only.
 
 ## 2026-12-26 — The objective is always on screen
 
