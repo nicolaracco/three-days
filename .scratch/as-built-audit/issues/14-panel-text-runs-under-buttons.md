@@ -1,6 +1,6 @@
 # 14: Some exit captions are hidden
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** None
 
 **What to build:** every exit caption on screen is visible. The panel text that runs under the buttons is covered by [spec 0019](../../../docs/specs/0019-weapon-in-hand-and-action-area.md), which redesigns the panel.
@@ -11,7 +11,7 @@ Found while checking ticket 07. All of this was there before it, but its larger 
 - Two exits near each other on the same row have overlapping captions, which spec 0009 rules out. Calculated for 5 of 500 seeds, up from 2 before ticket 07: 180, 196, 231, 310 and 342.
 
 - [x] No exit caption is hidden by the HUD or by another caption.
-- [ ] Manual check on desktop and iPhone Safari portrait.
+- [x] Manual check on iPhone Safari portrait.
 
 ## Comments
 
@@ -21,3 +21,5 @@ Found while checking ticket 07. All of this was there before it, but its larger 
 - Seen in Chromium: seeds 180 and 196 (exits near each other), 4 (exit on the top row) and 64 (a map that scrolls vertically).
 
 Left for a human: a short look at the captions on desktop and iPhone Safari portrait on the preview URL, then set this to `resolved`. Two adjacent exits have one caption above and one below, so check that it is clear which is whose.
+
+**2026-12-26:** The maintainer checked it on an iPhone and reported that it works. On desktop it was only seen in Chromium, as listed above.

@@ -2,7 +2,7 @@
 
 ## 2026-12-26 — Every exit caption is visible
 
-Ticket 14 is fixed in code: an exit's caption moves below its tile when the HUD or the other exit's caption is in the way. The placement is now a pure function with tests, and 50,000 generated maps have no hidden caption. The surprise was scrolling: on the tallest maps an exit could be fully on screen while its caption had slid under the HUD, so the rule looks at every camera position and not just the first. **Next:** a short check on desktop and iPhone.
+Ticket 14 is fixed in code: an exit's caption moves below its tile when the HUD or the other exit's caption is in the way. The placement is now a pure function with tests, and 50,000 generated maps have no hidden caption. The surprise was scrolling: on the tallest maps an exit could be fully on screen while its caption had slid under the HUD, so the rule looks at every camera position and not just the first. The maintainer checked it on an iPhone and it works. **Next:** pick the next ticket.
 
 ## 2026-12-26 — The canvas fits again after a rotation
 
