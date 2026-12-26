@@ -10,9 +10,9 @@
  */
 
 import balance from "../data/balance.json";
-import { tilesInRange, type TilePos } from "./grid";
-import type { Day1Map } from "./map";
-import { bfs } from "./pathfind";
+import { tilesInRange, type TilePos } from "../world/grid";
+import type { Day1Map } from "../world/map";
+import { bfs } from "../world/pathfind";
 
 const MOVE_COST_PER_TILE = balance.MOVE_COST_PER_TILE;
 

@@ -5,8 +5,8 @@ import {
   hitChance,
   hitChanceProbability,
 } from "./cover";
-import { type Day1Map, loadDay2Map } from "./map";
-import { openTilePairs } from "./open-tile-pairs";
+import { type Day1Map, loadDay2Map } from "../world/map";
+import { openTilePairs } from "../world/open-tile-pairs";
 
 const allFloor = (
   width: number,

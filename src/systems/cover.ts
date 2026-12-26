@@ -12,9 +12,9 @@
  * Pure / Phaser-free.
  */
 
-import type { TilePos } from "./grid";
-import { tilesAlongLine } from "./los";
-import type { Day1Map } from "./map";
+import type { TilePos } from "../world/grid";
+import { tilesAlongLine } from "../world/los";
+import type { Day1Map } from "../world/map";
 
 export type CoverState = "full" | "none";
 

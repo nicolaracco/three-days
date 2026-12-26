@@ -12,9 +12,9 @@
  */
 
 import { commitAttack } from "./combat";
-import type { TilePos } from "./grid";
-import { hasLoS } from "./los";
-import { bfs } from "./pathfind";
+import type { TilePos } from "../world/grid";
+import { hasLoS } from "../world/los";
+import { bfs } from "../world/pathfind";
 import type { RunState } from "./run-state";
 
 export interface EnemyStepResult {

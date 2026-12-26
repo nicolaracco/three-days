@@ -1,9 +1,9 @@
 import { test, expect, describe } from "bun:test";
 import balance from "../data/balance.json";
-import { loadDay1Enemies } from "./enemy";
-import { loadDay1Map } from "./map";
-import { generateMap } from "./procgen";
-import { createRng, nextRoll01 } from "./rng";
+import { loadDay1Enemies } from "../world/enemy";
+import { loadDay1Map } from "../world/map";
+import { generateMap } from "../procgen/procgen";
+import { createRng, nextRoll01 } from "../world/rng";
 import {
   advanceTurn,
   checkRunEnd,
@@ -19,7 +19,7 @@ import {
   useMedkit,
   type RunState,
 } from "./run-state";
-import type { TraitId } from "./trait";
+import type { TraitId } from "../world/trait";
 
 /**
  * Fixture state — built against the static 11×15 all-floor map and the

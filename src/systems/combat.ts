@@ -19,12 +19,12 @@ import {
   hitChance,
   hitChanceProbability,
 } from "./cover";
-import type { TilePos } from "./grid";
-import { hasLoS } from "./los";
-import { nextRoll01 } from "./rng";
+import type { TilePos } from "../world/grid";
+import { hasLoS } from "../world/los";
+import { nextRoll01 } from "../world/rng";
 import type { RunState } from "./run-state";
 import { pistolApCost } from "./run-state";
-import { type Weapon, getWeapon } from "./weapon";
+import { type Weapon, getWeapon } from "../world/weapon";
 
 export interface AttackParams {
   attackerSide: "player" | "enemy";

@@ -28,7 +28,7 @@ Real art lands on Day 7 (GDD §13). Days 1–6 implement and polish systems agai
 
 ## Verification
 
-- Until the atlas exists, `rg "this\\.load\\." src/` returns nothing. After that, `rg "this\\.load\\.(image|atlas|spritesheet)" src/` shows only `placeholder.png` (until Day 7) or the canonical real-art file (Day 7 onward). (Phaser's loaders are `this.load.image`, `this.load.atlas`, and `this.load.spritesheet` — pattern matches the actual API surface.)
+- Until the atlas exists, `src/architecture.test.ts` fails on `this.load.`. After that, `rg "this\\.load\\.(image|atlas|spritesheet)" src/` shows only `placeholder.png` (until Day 7) or the canonical real-art file (Day 7 onward). (Phaser's loaders are `this.load.image`, `this.load.atlas`, and `this.load.spritesheet` — pattern matches the actual API surface.)
 - Frame indices are imported from `data/`, not typed as numeric literals at call sites.
 
 ## Open question — required atlas glyphs

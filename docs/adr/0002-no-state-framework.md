@@ -29,8 +29,8 @@ UI changes are dispatched as Phaser events; `systems/` mutate state in response.
 ## Verification
 
 - `package.json` does not list redux, zustand, mobx, signals libraries, DI containers, or third-party event libraries (mitt, eventemitter3, rxjs).
-- State types are defined in `systems/` as plain interfaces and tagged unions, not as framework primitives.
-- Scenes call reducers directly (ADR-0012). `rg "EventEmitter|\.emit\(" src/` returns nothing. If an event bus is ever needed, it is Phaser's.
+- State types are defined in `systems/` and `world/` as plain interfaces and tagged unions, not as framework primitives.
+- Scenes call reducers directly (ADR-0012). `src/architecture.test.ts` fails on `EventEmitter` and `.emit(`. If an event bus is ever needed, it is Phaser's.
 
 ## Amendments
 

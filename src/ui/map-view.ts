@@ -11,8 +11,8 @@ import {
   type PixelPos,
   type TilePos,
   tileToPixel,
-} from "./grid";
-import type { Day1Map, ExitType } from "./map";
+} from "../world/grid";
+import type { Day1Map, ExitType } from "../world/map";
 
 const MAP_AREA_HEIGHT = viewport.MAP_AREA_BOTTOM - viewport.MAP_AREA_TOP;
 

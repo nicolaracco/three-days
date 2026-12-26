@@ -1,8 +1,8 @@
 import { test, expect, describe } from "bun:test";
 import { type Chunk, loadChunks } from "./chunk";
-import type { Day1Map, Tile } from "./map";
+import type { Day1Map, Tile } from "../world/map";
 import { generateMap, isFullyConnected, stitch } from "./procgen";
-import { createRng } from "./rng";
+import { createRng } from "../world/rng";
 
 const library = loadChunks();
 

@@ -21,10 +21,10 @@ import {
   loadChunks,
   oppositeSide,
 } from "./chunk";
-import type { TilePos } from "./grid";
-import type { Item } from "./item";
-import type { Day1Map, ExitTile, Tile } from "./map";
-import type { Rng } from "./rng";
+import type { TilePos } from "../world/grid";
+import type { Item } from "../world/item";
+import type { Day1Map, ExitTile, Tile } from "../world/map";
+import type { Rng } from "../world/rng";
 
 const RETRY_CAP = 10;
 

@@ -53,7 +53,7 @@ Then open the URL Vite prints.
 
 ## How it's built
 
-TypeScript, [Phaser 3](https://phaser.io) and Vite. The game rules in `src/systems/` are kept apart from Phaser, so they can be tested without a browser. The scenes in `src/scenes/` draw the state and handle input, and balance values, rooms and maps are JSON files in `src/data/`.
+TypeScript, [Phaser 3](https://phaser.io) and Vite. The game rules in `src/systems/`, `src/procgen/` and `src/world/` are kept apart from Phaser, so they can be tested without a browser. The scenes in `src/scenes/` draw the state and handle input, and balance values, rooms and maps are JSON files in `src/data/`.
 
 The project is also an experiment in spec-driven development with coding agents. The documents behind it are in the repo:
 

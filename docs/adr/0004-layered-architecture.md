@@ -44,7 +44,8 @@ Layer rules:
 
 ## Verification
 
-- `systems/` imports Phaser only when truly necessary; each Phaser import in `systems/` carries a comment explaining why.
+- `src/architecture.test.ts` fails when a file imports against the order `scenes` → `ui` → `systems` → `procgen` → `world`, type-only imports included.
+- It also fails on a Phaser import in `world/`, `procgen/` or `systems/` without a comment on the import. Whether the reason is good enough is for the reviewer.
 - UI code does not compute game rules; it calls reducers (ADR-0012).
 - `data/*.json` is imported directly or read via a typed loader; nothing writes to imported data objects.
 - File names match the layer (`systems/foo.ts` next to `systems/foo.test.ts`).
@@ -53,16 +54,16 @@ Layer rules:
 
 **2026-12-25, checked against the code:**
 
-- `procgen/` and `ui/` are empty. Generation lives in `systems/procgen.ts` and `systems/chunk.ts`, where spec 0005 put it. The HUD, inspection panel and overlays live in `RunScene`. The decision of 2026-12-26 below settles this.
+- `procgen/` and `ui/` were empty. Generation lived in `systems/procgen.ts` and `systems/chunk.ts`, where spec 0005 put it. The HUD, inspection panel and overlays live in `RunScene`. The decision of 2026-12-26 below settles this.
 - The scenes are Boot, Traits and Run. There is no Menu or GameOver scene; the run-end screen is an overlay in `RunScene`.
 - UI calls reducers directly instead of dispatching events. See [ADR-0012](0012-immutable-run-state.md).
 - Scenes not owning game logic is still the rule. The stun countdown broke it until 2026-12-25, when it moved to `enemyAct`: [ticket 05](../../.scratch/as-built-audit/issues/05-stun-rule-in-scene.md).
 
-**2026-12-26, decided, not built yet** ([ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md)):
+**2026-12-26** ([ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md)):
 
 - A new layer, `world/`, holds what exists and its geometry: grid, map, items, enemies, weapons, traits, line of sight, pathfinding and the random number generator. `systems/` keeps the rules of a turn.
-- The layers form one line: `scenes` → `ui` → `systems` → `procgen` → `world`. A file imports only from its own layer or one further along, and a test enforces it. `data/` can be imported by any layer and imports nothing.
+- The layers form one line: `scenes` → `ui` → `systems` → `procgen` → `world`. A file imports only from its own layer or one further along, and `src/architecture.test.ts` enforces it. `data/` can be imported by any layer and imports nothing. `main.ts` is exempt, and the root module `build-info.ts` follows the rule for `data/`.
 - This replaces "`procgen/` is a sibling of `systems/`". Run creation calls the generator and the generator needs the map types, so as siblings the two would import each other.
 - `ui/` decides what the player is shown and draws the HUD, inspection panel and overlays. The two jobs stay in separate files, and only the drawing files import Phaser.
 - Rejected: keeping one `systems/` folder, which hides what depends on what, and leaving the interface in `RunScene`, which would grow with every UI spec.
-- Built by [ticket 17](../../.scratch/as-built-audit/issues/17-one-way-source-folders.md) and [ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md).
+- The folders and the test were built by [ticket 17](../../.scratch/as-built-audit/issues/17-one-way-source-folders.md). The HUD, inspection panel and overlays are still drawn in `RunScene`, until [ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md) moves them.

@@ -62,7 +62,7 @@ Mechanisms:
 ## Verification
 
 - Game config sets `scale.mode = Phaser.Scale.FIT` and `scale.autoCenter = Phaser.Scale.CENTER_BOTH` at a portrait working resolution.
-- `rg "mousedown|mouseup|mousemove|touchstart|touchmove|touchend" src/` returns no game-logic results — only Phaser-internal callbacks.
+- `src/architecture.test.ts` fails on `mouse*` and `touch*` event names.
 - `rg "pointerover|pointerout" src/` returns no UI-state-mutation results. Hover-trigger handlers may exist for pure cosmetic purposes (e.g. cursor-shape change), but no game-relevant fact is gated behind one. A reviewer must be able to disable all hover handlers and still play with full information.
 - All interactive UI elements have a hit area ≥ 44 × 44 logical px (assertable in unit tests for UI components).
 - The HUD includes a persistent inspection panel that always shows the current selection's details. There is exactly one "current selection" at any moment; the default is the protagonist.
