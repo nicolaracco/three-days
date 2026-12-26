@@ -50,10 +50,10 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 
 ## Stack (one line each — see ADRs for rationale)
 
-- **TypeScript strict + Bun + Phaser 3 + Vite (no Node, no pnpm; `typescript` devDep stays for `tsc --noEmit`)** — ADR-0001
+- **TypeScript strict + Bun + Phaser 3 + Vite (no Node, no pnpm; `typescript` devDep stays for `tsc --noEmit` and the architecture test)** — ADR-0001
 - **No state framework: `RunState` is an immutable value advanced by pure functions** — ADR-0002, ADR-0012
 - **Client-only architecture: no backend / LLM / telemetry; LocalStorage for run history only, no mid-run save** — ADR-0003
-- **Layered architecture, imports go one way: `scenes` → `ui` → `systems` → `procgen` → `world`; constants in `data/`; Phaser only in `scenes/` and `ui/`** — ADR-0004
+- **Layered architecture, imports go one way: `scenes` → `ui` → `systems` → `procgen` → `world`; constants in `data/`; Phaser only in `main.ts`, `scenes/` and `ui/`** — ADR-0004
 - **Tile vs pixel coordinates, conversion in `world/grid.ts`** — ADR-0005
 - **Placeholder art (currently Phaser shapes), real art on Day 7** — ADR-0006
 - **Seeded RNG everywhere, no `Math.random()` in game logic** — ADR-0007
