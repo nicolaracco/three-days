@@ -163,4 +163,5 @@ The user opens the preview URL on iPhone Safari portrait, sees a procgen apartme
 - Walkable exits: the spec asks for tests of both pathfinding and reachable tiles. Only pathfinding had one. Added on 2026-12-26: [ticket 09](../../.scratch/as-built-audit/issues/09-missing-unit-tests.md).
 - Trait gate: shown but not enforced here. Enforced by [spec 0013](0013-traits.md).
 - Caption: 14 px instead of 10, kept on screen near the map edge, and overlapping the exit tile by 4 px so that it clears the move cost above: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
+- Caption position: below the exit instead of above where the HUD or the other caption is in the way: [ticket 14](../../.scratch/as-built-audit/issues/14-panel-text-runs-under-buttons.md).
 - Escape overlay: replaced by the move to Day 2 in [spec 0011](0011-day-chain.md).

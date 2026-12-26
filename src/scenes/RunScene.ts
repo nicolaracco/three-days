@@ -43,7 +43,8 @@ import {
 import { pickupItemAt } from "../systems/item";
 import { hasLoS } from "../systems/los";
 import type { TraitId } from "../systems/trait";
-import type { ExitTile } from "../systems/map";
+import type { ExitTile, ExitType } from "../systems/map";
+import { cameraBounds, exitCaptionRects, mapGrid } from "../systems/map-view";
 import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../systems/orientation";
 import {
@@ -78,11 +79,9 @@ import {
 import { addBuildTag } from "./build-tag";
 
 const TILE_SIZE = viewport.TILE_SIZE;
-const MAP_AREA_TOP = viewport.MAP_AREA_TOP;
 const HUD_HEIGHT = viewport.HUD_HEIGHT;
 const PANEL_HEIGHT = viewport.PANEL_HEIGHT;
 const PANEL_Y = viewport.WORKING_HEIGHT - PANEL_HEIGHT;
-const MAP_AREA_HEIGHT = viewport.WORKING_HEIGHT - HUD_HEIGHT - PANEL_HEIGHT;
 
 /** Smallest text the player has to read (ADR-0008). */
 const MIN_FONT_SIZE = `${viewport.MIN_TEXT_SIZE}px`;
@@ -214,12 +213,6 @@ interface HpBar {
 const HP_BAR_WIDTH = TILE_SIZE - 8;
 const HP_BAR_HEIGHT = 4;
 const HP_BAR_OFFSET_Y = -8;
-/**
- * How far an exit caption reaches into its own tile (px), so it stays clear of
- * the move cost above without covering the trait-gate marker.
- */
-const EXIT_CAPTION_OVERLAP = 4;
-
 /** Spec 0019 — hit-chance pips along the foot of a marked enemy's tile (px). */
 const PIP_COUNT = 4;
 const PIP_WIDTH = 6;
@@ -347,24 +340,7 @@ export class RunScene extends Phaser.Scene {
     this.initialState = null;
     this.initialTraits = null;
 
-    // Map placement is per-axis: center within the viewport / map-area band
-    // when the map is smaller, otherwise pin at the top-left of the band so
-    // the camera can scroll across the rest. Camera bounds (set after the
-    // protagonist sprite exists) match the chosen placement so scroll only
-    // happens on axes that actually need it.
-    const mapPxW = this.state.map.width * TILE_SIZE;
-    const mapPxH = this.state.map.height * TILE_SIZE;
-    const fitsX = mapPxW <= viewport.WORKING_WIDTH;
-    const fitsY = mapPxH <= MAP_AREA_HEIGHT;
-    const offsetX = fitsX
-      ? Math.floor((viewport.WORKING_WIDTH - mapPxW) / 2)
-      : 0;
-    const offsetY =
-      MAP_AREA_TOP + (fitsY ? Math.floor((MAP_AREA_HEIGHT - mapPxH) / 2) : 0);
-    this.gridCfg = {
-      offset: { x: offsetX, y: offsetY },
-      tileSize: TILE_SIZE,
-    };
+    this.gridCfg = mapGrid(this.state.map);
 
     this.renderMap();
     this.losConesLayer = this.add.container(0, 0);
@@ -380,16 +356,10 @@ export class RunScene extends Phaser.Scene {
     this.renderOrientationOverlay();
     this.renderRunEndOverlay();
 
-    // Configure camera scroll. Bounds are exactly the viewport when the map
-    // fits, so scroll is clamped to (0, 0); otherwise extended by the map's
-    // overflow on the relevant axis. `startFollow` centers the protagonist
-    // and Phaser clamps to bounds at the edges, so HUD and panel always
-    // remain visible at the top/bottom of the screen.
-    const boundsW = fitsX ? viewport.WORKING_WIDTH : mapPxW;
-    const boundsH = fitsY
-      ? viewport.WORKING_HEIGHT
-      : MAP_AREA_TOP + mapPxH + PANEL_HEIGHT;
-    this.cameras.main.setBounds(0, 0, boundsW, boundsH);
+    // `startFollow` centers the protagonist and Phaser clamps to the bounds at
+    // the edges, so HUD and panel always remain visible (ADR-0011).
+    const bounds = cameraBounds(this.state.map);
+    this.cameras.main.setBounds(0, 0, bounds.width, bounds.height);
     this.cameras.main.startFollow(this.protagonistSprite, true);
 
     this.input.on("pointerdown", this.handlePointerDown, this);
@@ -403,7 +373,7 @@ export class RunScene extends Phaser.Scene {
   // ----- Static rendering -----
 
   private renderMap(): void {
-    const exits: { tile: ExitTile; pos: TilePos }[] = [];
+    const exits: ExitTile[] = [];
     for (let row = 0; row < this.state.map.height; row++) {
       for (let col = 0; col < this.state.map.width; col++) {
         const tile = this.state.map.tiles[row][col];
@@ -414,14 +384,15 @@ export class RunScene extends Phaser.Scene {
           .setOrigin(0, 0)
           .setStrokeStyle(1, COLOR.tileBorder);
         if (tile.kind === "exit") {
-          exits.push({ tile, pos: { col, row } });
+          exits.push(tile);
+          if (tile.traitGate === "athletic") {
+            this.add.circle(px.x + 6, px.y + 6, 3, COLOR.exitGateMarker);
+          }
         }
       }
     }
     // After every tile, or the exit's neighbours would paint over its caption.
-    for (const { tile, pos } of exits) {
-      this.renderExitDecorations(tile, tileToPixel(pos, this.gridCfg));
-    }
+    this.renderExitCaptions(exits.map((exit) => exit.exitType));
     // Spec 0014: a low stripe at the bottom of each cover tile reads
     // as "stand behind this." Static — cover positions don't change
     // during a run, so this lives in renderMap rather than refreshAll.
@@ -440,39 +411,25 @@ export class RunScene extends Phaser.Scene {
   }
 
   /**
-   * Per spec 0009 + ADR-0008: a trait-gate marker (small filled circle)
-   * in the top-left of the tile when gated, and a one-line caption
-   * rendered at its top edge in world space (scrollFactor 1, so it
-   * tracks the camera per ADR-0011).
+   * Spec 0009 + ADR-0008: a one-line caption per exit, in world space so it
+   * tracks the camera (ADR-0011). Placed together so that they never overlap.
    */
-  private renderExitDecorations(
-    tile: ExitTile,
-    px: { x: number; y: number },
-  ): void {
-    if (tile.traitGate === "athletic") {
-      this.add.circle(px.x + 6, px.y + 6, 3, COLOR.exitGateMarker);
-    }
-    const caption = EXIT_CAPTION[tile.exitType];
-    const label = this.add
-      .text(px.x + TILE_SIZE / 2, px.y + EXIT_CAPTION_OVERLAP, caption, {
+  private renderExitCaptions(exitTypes: ExitType[]): void {
+    const labels: Partial<Record<ExitType, Phaser.GameObjects.Text>> = {};
+    for (const exitType of exitTypes) {
+      labels[exitType] = this.add.text(0, 0, EXIT_CAPTION[exitType], {
         fontFamily: "monospace",
         fontSize: MIN_FONT_SIZE,
         color: COLOR.textDim,
         stroke: COLOR.sceneBg,
         strokeThickness: 4,
-      })
-      .setOrigin(0.5, 1);
-    this.keepLabelOnMap(label);
-  }
-
-  /** Shift a centred map label sideways until the camera can show all of it. */
-  private keepLabelOnMap(label: Phaser.GameObjects.Text): void {
-    const { width } = this.state.map;
-    const mapRight = tileToPixel({ col: width, row: 0 }, this.gridCfg).x;
-    // A small map is centred, so the same margin is visible on both sides.
-    const worldRight = mapRight + this.gridCfg.offset.x;
-    const half = label.width / 2;
-    label.setX(Phaser.Math.Clamp(label.x, half, worldRight - half));
+      });
+    }
+    const rects = exitCaptionRects(this.state.map, labels);
+    for (const exitType of exitTypes) {
+      const rect = rects[exitType];
+      if (rect) labels[exitType]?.setPosition(rect.x, rect.y);
+    }
   }
 
   private renderEnemies(): void {

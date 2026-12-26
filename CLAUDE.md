@@ -128,6 +128,7 @@ Once per build day, **play the entire run end-to-end at least once** on the late
 - `src/systems/run-state.ts` — `RunState` and most of its rules. `turn.ts` has enemy behaviour, `combat.ts` attacks, `cover.ts` hit chance.
 - `src/systems/player-options.ts` — what the player is offered now: weapons, actions and why they are blocked, marked enemies, the panel's detail line. `button-layout.ts` places the buttons.
 - `src/systems/procgen.ts`, `chunk.ts` — Day 1 map generation. Chunks are JSON in `src/data/chunks/`.
+- `src/systems/map-view.ts` — where the map, the camera bounds and the exit captions sit on screen.
 - `src/systems/map.ts`, `src/data/day2/` — map types and the handcrafted Day 2 maps, which reuse the `Day1Map` type.
 - `src/data/balance.json` — AP costs, HP and other tunables. `viewport.json` has the working resolution and tile size.
 - `src/procgen/`, `src/ui/` — empty. See `.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md`.
