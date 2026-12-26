@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { attackResult } from "./combat";
 import type { Enemy } from "./enemy";
 import type { TilePos } from "./grid";
-import { type Day1Map, type Tile, loadDay1Map } from "./map";
+import { type Day1Map, type Tile, loadDay1Map, loadDay2Map } from "./map";
+import { openTilePairs } from "./open-tile-pairs";
 import {
   type ActionId,
   type PlayerView,
@@ -189,6 +191,32 @@ describe("marks", () => {
       map: mapWith({ tiles: [{ at: ABOVE, tile: { kind: "wall" } }] }),
     });
     expect(marks(state)).toEqual([]);
+  });
+
+  test("a ranged alien is marked with the hit chance it has on the protagonist", () => {
+    const { map } = loadDay2Map("lobby");
+    const pairs = openTilePairs(map);
+    expect(pairs.length).toBeGreaterThan(1000);
+    const mismatched = pairs.filter(([here, there]) => {
+      const shooter = alien("r", there, {
+        kind: "ranged",
+        weaponId: "alien-pistol",
+      });
+      const state = run({
+        map,
+        enemies: [shooter],
+        protagonist: { position: here },
+      });
+      const shotBack = attackResult(state, {
+        attackerSide: "enemy",
+        attackerId: "r",
+        targetId: "protagonist",
+        weaponId: "alien-pistol",
+      });
+      const mark = marks(state)[0]?.hitChance ?? null;
+      return mark !== (shotBack.ok ? shotBack.level : null);
+    });
+    expect(mismatched).toEqual([]);
   });
 
   test("nothing is marked without rounds or without AP", () => {

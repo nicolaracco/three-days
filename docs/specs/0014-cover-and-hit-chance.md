@@ -177,3 +177,4 @@ A user opens the preview URL on iPhone Safari portrait, picks two traits, takes 
 - MISS label: it now starts above the HP bar, has a dark outline and fades late, because the bar and shot line made it unreadable: [ticket 03](../../.scratch/as-built-audit/issues/03-attack-feedback-missing.md).
 - Standing on a cover tile gives no protection. Cover counts only between attacker and target.
 - Hit chance for the player was deferred here and added by [spec 0015](0015-player-ranged-weapons.md).
+- Direction: cover could apply to one side of an exchange only, for the same reason as sight in spec 0012. Fixed on 2026-12-26: [ticket 12](../../.scratch/as-built-audit/issues/12-one-way-line-of-sight.md).
