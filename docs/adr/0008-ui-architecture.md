@@ -97,12 +97,10 @@ Changed and built on 2026-12-25 ([spec 0019](../specs/0019-weapon-in-hand-and-ac
 - **The first tap on an enemy stages the attack,** as this ADR first said.
 - **The build tag leaves the panel** for the trait picker and the run-end screen, because the buttons fill its corner. It stays exempt from the 14 px minimum.
 
-Still the decision, but broken by the code:
-
-- Hit-chance marks and the Vigilant overlay go stale during the enemy turn, and a tap outside the map does not cancel a staged action: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
-
 Exception to the 14 px minimum: the build tag is 9 px. It identifies the build for testers, and players never need it.
 
 Fixed the same day: hit areas below 44 × 44, and text below 14 px in the HUD, trait descriptions and map labels: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 
 Also fixed the same day: desktop landscape no longer locks. The overlay needs a landscape screen and a primary pointer that is a finger (`pointer: coarse`), so touchscreen laptops stay playable: [ticket 01](../../.scratch/as-built-audit/issues/01-desktop-landscape-locked.md).
+
+Fixed on 2026-12-26: hit-chance marks and the Vigilant overlay went stale during the enemy turn, and a tap outside the map did not cancel a staged action: [ticket 08](../../.scratch/as-built-audit/issues/08-targeting-hides-options.md).
