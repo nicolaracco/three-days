@@ -28,6 +28,7 @@ Development uses the `mattpocock-skills` plugin. Non-trivial work starts from a 
 2. `/to-spec` writes the spec as `needs-triage`. The user approves it by setting `ready-for-agent`. For work spanning several sessions, `/to-tickets` splits it.
 3. `/implement` builds it test-first with `/tdd`, then runs `/code-review`. Commit before the review and give it the branch's base as the fixed point: it reads only committed changes. Stay inside the spec: when it is wrong or incomplete, stop and ask.
 4. Add a dated entry at the top of `DEVLOG.md`: 2 to 6 sentences on what shipped, what surprised, and what is next.
+5. Push the branch and open a pull request against `main`, assigned to the user: `gh pr create --assignee @me`. Every implemented ticket ends here without being asked, including one left `ready-for-human`; the body then lists the manual checks still to do. If the branch already has an open pull request, push to it and make sure it is assigned.
 
 For a hard bug, start at `/diagnosing-bugs`. `/ask-matt` picks a skill when the route is unclear. The user types `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/implement` and `/ask-matt`; agents cannot invoke them.
 
