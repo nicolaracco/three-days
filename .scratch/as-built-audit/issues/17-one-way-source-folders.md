@@ -12,7 +12,7 @@ Decided in [ticket 11](11-empty-ui-and-procgen-layers.md); the rule is in the am
 ## Agent Brief
 
 **Category:** enhancement
-**Summary:** Split `systems/` into `world`, `procgen`, `systems` and `ui`, and enforce the import direction with a test.
+**Summary:** Split `systems/` into `world`, `procgen`, `systems` and `ui`, and enforce the import direction and the searchable ADR rules with one architecture test.
 
 **Current behavior:**
 All Phaser-free code sits in `systems/`, 21 modules plus tests. `procgen/` and `ui/` are empty.
@@ -31,11 +31,24 @@ The order is `scenes` → `ui` → `systems` → `procgen` → `world`. A file i
 
 **Key interfaces:**
 - No exported name, type or signature changes.
-- The import test reads the source files, tests included, and fails with the offending file and import. It needs no new dependency.
+- The architecture test reads the source files, tests included, and fails with the offending file and import or line. It needs no new dependency.
+- The same test covers the ADR rules that reviewers search for by hand. It ignores comments and test names, and the code passes all of them today:
+
+  | ADR | Not allowed in `src/` |
+  | --- | --- |
+  | 0002 | `EventEmitter`, `.emit(` |
+  | 0003 | `localStorage`, until run history is built; `fetch(`, `XMLHttpRequest`, `WebSocket` |
+  | 0004 | a Phaser import in `world`, `procgen` or `systems`, unless a comment on it says why |
+  | 0005 | multiplying by the tile size outside `grid.ts`, in any form: `* TILE_SIZE`, `* viewport.TILE_SIZE`, `* cfg.tileSize`, either way round |
+  | 0006 | `this.load.`, until the atlas exists |
+  | 0007 | `Math.random` |
+  | 0008 | `mouse*` and `touch*` event names |
 
 **Acceptance criteria:**
 - [ ] Every module is in the folder listed above, with its test beside it, and git records the moves as renames.
-- [ ] The import test passes, and fails when an upward import is added on purpose, type-only imports included.
+- [ ] The architecture test passes, and fails when an upward import is added on purpose, type-only imports included.
+- [ ] It also fails for each ADR rule above when a violation is added on purpose.
+- [ ] The Verification sections of those ADRs name the test instead of the search it replaces. Checks that need judgement stay: annotated `{ x, y }` values (0005), hover handlers (0008) and `setScrollFactor` (0011).
 - [ ] The `.gitkeep` files in `procgen/` and `ui/` are gone.
 - [ ] Paths are updated in CLAUDE.md, CODING_STANDARDS.md, GDD §11.2 and the ADRs. The coding standards state the import rule, and that Phaser also stays out of `world/` and `procgen/`. `Done` specs and resolved tickets keep their old paths.
 - [ ] Typecheck, lint, tests and the production build pass, with the same tests as before plus the new one.

@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — A look back at how the agents work
+
+A review of 17 agent sessions led to changes in the setup, not the game. The surprise was that the post-edit hook had never run in any of them: it watched the editing tools, and every edit had gone through the shell. A pre-commit hook now runs typecheck, lint and tests instead. Ticket states now cover work that is built but not yet checked by hand, and ticket 17 will also turn the ADR rules reviewers searched for by hand into a test. **Next:** ticket 19, opening a run from a chosen seed, so that tickets 16 and 18 are easier to check on a phone.
+
 ## 2026-12-26 — A plan for the source folders
 
 Ticket 11 is closed: the code will be split into folders that import in one direction only, and the HUD, panel and overlays will leave `RunScene`. The surprise was that the current imports already fit that order without a single exception; the folders only looked tangled because `systems/` mixes basic pieces with the rules built on them. Checking Phaser also turned up a trap for the move: a container's scroll setting covers how its buttons are drawn, but not where they respond to taps. Nothing is built yet. **Next:** ticket 16, then 17 and 18, then the spec for Day 1 generation.
