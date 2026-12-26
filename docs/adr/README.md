@@ -16,6 +16,7 @@ ADRs record technical decisions and why they were made. Game design decisions li
 | 0010 | [Preview pipeline](0010-preview-pipeline.md) |
 | 0011 | [World camera with screen-space UI](0011-world-camera.md) |
 | 0012 | [Immutable run state and pure reducers](0012-immutable-run-state.md) |
+| 0013 | [Rules return consequences, the scene plays them back](0013-consequences-played-back.md) |
 
 All are accepted. An **Amendments** section at the end of an ADR says where the code has moved on from the original text; it wins over the text above it.
 

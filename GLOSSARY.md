@@ -161,7 +161,7 @@ A spare full load of rounds for the pistol. The rounds already in the pistol are
 _Avoid_: Mag, clip
 
 **Reload**:
-The action that uses up one magazine to fill the pistol.
+The action that uses up one magazine to fill the pistol. Rounds still in the pistol are lost.
 
 **Line of Sight**:
 An unobstructed straight line between two tiles, required for any ranged attack. Only walls break it; cover and other enemies do not. It always holds in both directions.
@@ -217,6 +217,14 @@ The state of an enemy that will skip its next enemy turn.
 _Avoid_: Disable, freeze, daze
 
 ### Choosing an action
+
+**Action**:
+Something the protagonist spends AP on during the player turn: a move, an attack, a reload or the use of an item. Ending the turn and changing the weapon in hand are not actions.
+_Avoid_: Command, ability
+
+**Consequence**:
+One thing that happens because of an action or during the enemy turn, such as a hit, a pickup or reaching an exit. Consequences happen in a fixed order.
+_Avoid_: Event, effect, outcome (the run end is the outcome of a run)
 
 **Selection**:
 The one thing the player is currently inspecting: the protagonist, an enemy or a tile. Selecting commits to nothing.

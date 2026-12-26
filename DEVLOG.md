@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-26 — A plan for getting the rules out of the scene
+
+An architecture review found six places to improve, and the maintainer settled how to handle each. The main one: the rules will work out a whole action or enemy turn at once, and the scene will only play the result back (ADR-0013). The review also led to one change in play, reloading a pistol that still has rounds, which will lose them. The surprise was a setting that does nothing: the commander's HP in `balance.json` is read only by tests (ticket 20). Nothing is built yet. **Next:** a spec for the rules that leave the scene, then one for map questions and search, which comes before the Day 1 generation spec. Map drawing waits until ticket 18 is built.
+
 ## 2026-12-26 — A look back at how the agents work
 
 A review of 17 agent sessions led to changes in the setup, not the game. The surprise was that the post-edit hook had never run in any of them: it watched the editing tools, and every edit had gone through the shell. A pre-commit hook now runs typecheck, lint and tests instead. Ticket states now cover work that is built but not yet checked by hand, and ticket 17 will also turn the ADR rules reviewers searched for by hand into a test. **Next:** ticket 19, opening a run from a chosen seed, so that tickets 16 and 18 are easier to check on a phone.
