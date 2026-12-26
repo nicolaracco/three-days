@@ -1,6 +1,6 @@
 # 13: Canvas keeps its old size after a phone is rotated
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** None
 
 **What to build:** after a phone is rotated, the canvas fits the screen again without a reload.
@@ -11,7 +11,7 @@ Likely cause, from reading Phaser 3.90's `ScaleManager`: the orientation handler
 
 - [x] After rotating to landscape, the overlay fits the screen.
 - [x] After rotating back to portrait, the canvas has the same size as before.
-- [ ] Both hold on a real iPhone in Safari.
+- [x] Both hold on a real iPhone in Safari.
 
 ## Comments
 
@@ -30,3 +30,5 @@ Checked in Chromium with an emulated touch phone, on the traits screen and in a 
 - There is no unit test: the bug depends on browser layout, and the bootstrap has no automated tests (ADR-0009).
 
 Left for a human, on a real iPhone in Safari on the preview URL, then set this to `resolved`: the third box above, on the traits screen and in a run.
+
+**2026-12-26:** The maintainer checked it on a real iPhone and reported that it works.

@@ -2,7 +2,7 @@
 
 ## 2026-12-26 — The canvas fits again after a rotation
 
-Ticket 13 is fixed in code: turning a phone to landscape and back now leaves the canvas at its full size, where it used to overflow and then come back at half size until a reload. Phaser rescaled from the old screen size and then recorded the new one, so it never noticed the difference; the page now tells it every new size directly. The surprise was how little the order of browser events matters with that approach: every order tried in an emulated phone gives the same result. **Next:** rotate a real iPhone in Safari, then triage ticket 14.
+Ticket 13 is fixed: turning a phone to landscape and back now leaves the canvas at its full size, where it used to overflow and then come back at half size until a reload. Phaser rescaled from the old screen size and then recorded the new one, so it never noticed the difference; the page now tells it every new size directly. The surprise was how little the order of browser events matters with that approach: every order tried in an emulated phone gives the same result. The maintainer checked it on a real iPhone, which also closes ticket 01. **Next:** triage ticket 14.
 
 ## 2026-12-26 — If it can shoot you, you can shoot it
 
