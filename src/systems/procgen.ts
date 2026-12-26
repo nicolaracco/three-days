@@ -220,9 +220,13 @@ function shuffle<T>(arr: readonly T[], rng: Rng): T[] {
  * Spec 0009: after a successful stitch, two of the unconnected
  * connectors are picked via the same RNG and converted to `ExitTile`s
  * (one stairwell with no gate, one fire-escape with an Athletic gate).
+ *
+ * `library` is a parameter so tests can supply chunks that force a retry.
  */
-export function generateMap(rng: Rng): Day1Map {
-  const library = loadChunks();
+export function generateMap(
+  rng: Rng,
+  library: Chunk[] = loadChunks(),
+): Day1Map {
   for (let attempt = 0; attempt < RETRY_CAP; attempt++) {
     const targetCount = rng.intInRange(3, 5); // 3 or 4
     const result = stitch(rng, library, targetCount);

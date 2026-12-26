@@ -1,10 +1,61 @@
 import { test, expect, describe } from "bun:test";
-import { loadChunks } from "./chunk";
+import { type Chunk, loadChunks } from "./chunk";
 import type { Day1Map, Tile } from "./map";
 import { generateMap, isFullyConnected, stitch } from "./procgen";
 import { createRng } from "./rng";
 
 const library = loadChunks();
+
+/** An all-floor chunk, 3x3 by default; a test overrides what it cares about. */
+function floorChunk(overrides: Partial<Chunk>): Chunk {
+  const { width = 3, height = 3 } = overrides;
+  return {
+    id: "fixture",
+    kind: "interior",
+    width,
+    height,
+    start: null,
+    spawnSlots: [],
+    itemSlots: [],
+    coverTiles: [],
+    connectors: [],
+    tiles: Array.from({ length: height }, () =>
+      Array.from({ length: width }, () => ({ kind: "floor" }) as const),
+    ),
+    ...overrides,
+  };
+}
+
+/**
+ * Two chunks that only fit one way: each interior sits north of the previous
+ * chunk and one column to its left. The west connector never matches, so
+ * every map ends with two open connectors.
+ */
+const staircaseEntrance = floorChunk({
+  kind: "entrance",
+  start: { col: 1, row: 1 },
+  itemSlots: [{ col: 2, row: 2, kind: "flashbang" }],
+  coverTiles: [{ col: 0, row: 2 }],
+  connectors: [
+    { side: "n", col: 1, row: 0 },
+    { side: "w", col: 0, row: 1 },
+  ],
+});
+const staircaseInterior = floorChunk({
+  spawnSlots: [{ col: 1, row: 1 }],
+  itemSlots: [{ col: 0, row: 0, kind: "medkit" }],
+  coverTiles: [{ col: 2, row: 0 }],
+  connectors: [
+    { side: "s", col: 2, row: 2 },
+    { side: "n", col: 1, row: 0 },
+  ],
+});
+/** No interior has a west connector, so nothing attaches to this one. */
+const deadEndEntrance = floorChunk({
+  kind: "entrance",
+  start: { col: 1, row: 1 },
+  connectors: [{ side: "e", col: 2, row: 1 }],
+});
 
 describe("stitch", () => {
   test("targetCount=1 returns a single entrance chunk at origin", () => {
@@ -25,15 +76,11 @@ describe("stitch", () => {
     expect(result.placed[1].chunk.kind).toBe("interior");
   });
 
-  test("targetCount=3 places three connected chunks without overlap", () => {
-    let attempts = 0;
-    let found = false;
-    for (let s = 1; s <= 50 && !found; s++) {
+  test("targetCount=3 never overlaps chunks, for every seed in 1..50", () => {
+    for (let s = 1; s <= 50; s++) {
       const result = stitch(createRng(s), library, 3);
-      attempts++;
-      if (result === null) continue;
+      if (result === null) throw new Error(`seed ${s} did not stitch`);
       expect(result.placed).toHaveLength(3);
-      // No overlap.
       for (let i = 0; i < result.placed.length; i++) {
         for (let j = i + 1; j < result.placed.length; j++) {
           const a = result.placed[i];
@@ -47,10 +94,49 @@ describe("stitch", () => {
           expect(overlapX && overlapY).toBe(false);
         }
       }
-      found = true;
     }
-    expect(found).toBe(true);
-    expect(attempts).toBeGreaterThan(0);
+  });
+
+  test("refuses a chunk that would overlap one already placed", () => {
+    // The shipped chunks never collide at three, so this library has to: the
+    // wide chunk south and the tall chunk east both claim the same corner.
+    const colliding = [
+      floorChunk({
+        kind: "entrance",
+        connectors: [
+          { side: "s", col: 1, row: 2 },
+          { side: "e", col: 2, row: 1 },
+        ],
+      }),
+      floorChunk({ width: 6, connectors: [{ side: "n", col: 1, row: 0 }] }),
+      floorChunk({ height: 6, connectors: [{ side: "w", col: 0, row: 1 }] }),
+    ];
+    for (let s = 1; s <= 20; s++) {
+      expect(stitch(createRng(s), colliding, 2)?.placed).toHaveLength(2);
+      expect(stitch(createRng(s), colliding, 3)).toBeNull();
+    }
+  });
+
+  test("returns null when no chunk fits the open connectors", () => {
+    const result = stitch(
+      createRng(1),
+      [deadEndEntrance, staircaseInterior],
+      2,
+    );
+    expect(result).toBeNull();
+  });
+
+  test("returns null when targetCount exceeds connector capacity", () => {
+    const oneConnectorEach = [
+      floorChunk({
+        kind: "entrance",
+        connectors: [{ side: "s", col: 1, row: 2 }],
+      }),
+      floorChunk({ connectors: [{ side: "n", col: 1, row: 0 }] }),
+    ];
+    expect(stitch(createRng(1), oneConnectorEach, 2)?.placed).toHaveLength(2);
+    expect(stitch(createRng(1), oneConnectorEach, 3)).toBeNull();
+    expect(stitch(createRng(1), oneConnectorEach, 10)).toBeNull();
   });
 
   test("returns null when library has no entrance chunks", () => {
@@ -130,6 +216,70 @@ describe("generateMap", () => {
       dims.add(`${map.width}x${map.height}`);
     }
     expect(dims.size).toBeGreaterThan(1);
+  });
+});
+
+describe("generateMap retries (spec 0007)", () => {
+  test("recovers when an attempt picks an entrance nothing fits", () => {
+    // Half of all attempts start from the dead end, so without a retry
+    // about half of these seeds would throw.
+    const poor = [deadEndEntrance, staircaseEntrance, staircaseInterior];
+    for (let s = 1; s <= 20; s++) {
+      const map = generateMap(createRng(s), poor);
+      expect(isFullyConnected(map, map.start)).toBe(true);
+    }
+  });
+
+  test("gives up with an error when no attempt can succeed", () => {
+    const hopeless = [deadEndEntrance, staircaseInterior];
+    expect(() => generateMap(createRng(1), hopeless)).toThrow("gave up");
+  });
+});
+
+describe("generateMap slot translation (specs 0010, 0014)", () => {
+  // Worked out by hand from the staircase layout, keyed by map height:
+  // 9 rows is three chunks, 12 rows is four.
+  const expected: Record<number, Pick<Day1Map, "itemsOnMap" | "coverTiles">> = {
+    9: {
+      itemsOnMap: [
+        { kind: "flashbang", position: { col: 4, row: 8 } },
+        { kind: "medkit", position: { col: 1, row: 3 } },
+        { kind: "medkit", position: { col: 0, row: 0 } },
+      ],
+      coverTiles: [
+        { col: 2, row: 8 },
+        { col: 3, row: 3 },
+        { col: 2, row: 0 },
+      ],
+    },
+    12: {
+      itemsOnMap: [
+        { kind: "flashbang", position: { col: 5, row: 11 } },
+        { kind: "medkit", position: { col: 2, row: 6 } },
+        { kind: "medkit", position: { col: 1, row: 3 } },
+        { kind: "medkit", position: { col: 0, row: 0 } },
+      ],
+      coverTiles: [
+        { col: 3, row: 11 },
+        { col: 4, row: 6 },
+        { col: 3, row: 3 },
+        { col: 2, row: 0 },
+      ],
+    },
+  };
+
+  test("every authored item and cover slot lands on the map", () => {
+    const heights = new Set<number>();
+    for (let s = 1; s <= 20; s++) {
+      const map = generateMap(createRng(s), [
+        staircaseEntrance,
+        staircaseInterior,
+      ]);
+      heights.add(map.height);
+      expect(map.itemsOnMap).toEqual(expected[map.height].itemsOnMap);
+      expect(map.coverTiles).toEqual(expected[map.height].coverTiles);
+    }
+    expect(heights).toEqual(new Set([9, 12]));
   });
 });
 

@@ -17,6 +17,9 @@ function createRunState(): RunState {
   });
 }
 
+/** The first roll from here is above 0.25, so an 'unlikely' shot misses. */
+const MISS_RNG_STATE = 999;
+
 /** Helper: place the protagonist adjacent to the enemy (ready to attack). */
 function withPlayerAdjacent(state: RunState): RunState {
   const e = state.enemies[0];
@@ -379,10 +382,7 @@ describe("commitAttack hit-chance roll path (spec 0014)", () => {
     expect(attackerAfter!.currentAP).toBe(ranged.currentAP - 2);
   });
 
-  test("miss path: no damage, AP still deducted, hypochondriac NOT armed", () => {
-    // Force a miss by picking a state.rngState whose first roll is
-    // above 0.25 (the 'unlikely' threshold). Lobby-style cover with
-    // long range pins the level to unlikely; we only need a roll > 0.25.
+  test("miss path: no damage or kill, AP and rngState still advance, hypochondriac NOT armed", () => {
     const base = createRunState();
     const onEnemyTurn = advanceTurn(base);
     const ranged = onEnemyTurn.enemies[0];
@@ -393,11 +393,11 @@ describe("commitAttack hit-chance roll path (spec 0014)", () => {
     const state: RunState = {
       ...onEnemyTurn,
       traits: ["hypochondriac"],
-      rngState: 999, // first roll happens to be > 0.25 — verified empirically below
+      rngState: MISS_RNG_STATE,
       protagonist: {
         ...onEnemyTurn.protagonist,
         position: { col: 5, row: 10 },
-        currentHP: 5,
+        currentHP: 1, // a hit would kill
       },
       enemies: onEnemyTurn.enemies.map((e) =>
         e.id === ranged.id
@@ -411,11 +411,6 @@ describe("commitAttack hit-chance roll path (spec 0014)", () => {
       ),
       map: { ...onEnemyTurn.map, tiles, coverTiles },
     };
-    // Sanity check: with rngState=999 the first roll is above 0.25.
-    // If that ever changes (e.g., RNG impl change), pick a different
-    // seed value here. The test logic itself doesn't depend on the
-    // exact value, only that the level resolves to 'unlikely' and
-    // the roll is above 0.25.
     const result = commitAttack(state, {
       attackerSide: "enemy",
       attackerId: ranged.id,
@@ -425,15 +420,14 @@ describe("commitAttack hit-chance roll path (spec 0014)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("unreachable");
     expect(result.level).toBe("unlikely");
-    if (!result.hit) {
-      expect(result.damage).toBe(0);
-      expect(result.state.protagonist.currentHP).toBe(5); // unchanged
-      expect(result.state.protagonist.hypochondriacPenaltyPending).toBe(false);
-      const after = result.state.enemies.find((e) => e.id === ranged.id);
-      expect(after!.currentAP).toBe(ranged.currentAP - 2); // AP still spent
-    }
-    // If the empirical seed ever flips to a hit, this test exists
-    // as an acceptance criterion stub — keep `level` assertion green.
+    expect(result.hit).toBe(false);
+    expect(result.killed).toBe(false);
+    expect(result.damage).toBe(0);
+    expect(result.state.protagonist.currentHP).toBe(1);
+    expect(result.state.protagonist.hypochondriacPenaltyPending).toBe(false);
+    expect(result.state.rngState).not.toBe(MISS_RNG_STATE);
+    const after = result.state.enemies.find((e) => e.id === ranged.id);
+    expect(after!.currentAP).toBe(ranged.currentAP - 2);
   });
 
   test("identical input state produces identical hit outcome (determinism)", () => {
@@ -509,7 +503,7 @@ describe("Player pistol attacks (spec 0015)", () => {
     expect(result.reason).toBe("no-ammo");
   });
 
-  test("ammo decrements on miss too (parity with AP)", () => {
+  test("a miss still spends ammo and AP", () => {
     // Force a miss tier by interposing a cover tile + long range.
     const base = pistolFixture();
     const tiles = base.map.tiles.map((row) => row.slice());
@@ -520,7 +514,7 @@ describe("Player pistol attacks (spec 0015)", () => {
         position: { col: 0, row: 11 },
         pistolAmmo: 6,
       },
-      rngState: 999,
+      rngState: MISS_RNG_STATE,
       map: {
         ...base.map,
         tiles,
@@ -534,8 +528,11 @@ describe("Player pistol attacks (spec 0015)", () => {
     });
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("unreachable");
-    // Whether hit or miss, ammo always decrements by 1.
+    expect(result.hit).toBe(false);
     expect(result.state.protagonist.pistolAmmo).toBe(5);
+    expect(result.state.protagonist.currentAP).toBe(
+      state.protagonist.currentAP - 2,
+    );
   });
 
   test("Marksman discounts pistol AP cost to 1", () => {

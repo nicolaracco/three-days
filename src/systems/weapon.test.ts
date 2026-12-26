@@ -24,6 +24,16 @@ describe("getWeapon", () => {
     expect(w?.id).toBe("improvised-melee");
   });
 
+  test("returns the pistol with its documented stats (spec 0015)", () => {
+    expect(getWeapon("pistol")).toEqual({
+      id: "pistol",
+      name: "Pistol",
+      damage: 1,
+      range: 99,
+      apCost: 2,
+    });
+  });
+
   test("returns null for an unknown id", () => {
     const w = getWeapon("no-such-weapon");
     expect(w).toBeNull();

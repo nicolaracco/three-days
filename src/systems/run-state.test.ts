@@ -566,6 +566,15 @@ describe("Traits — starting state (spec 0013)", () => {
     expect(itemsAtStart.some((i) => i.kind === "medkit")).toBe(true);
   });
 
+  test("without Resourceful no extra medkit appears on either day", () => {
+    const state = withTraits(["athletic", "marksman"]);
+    expect(state.itemsOnMap).toEqual(state.map.itemsOnMap);
+    for (const exit of ["stairwell", "fire-escape"] as const) {
+      const day2 = transitionToDay2(state, exit);
+      expect(day2.itemsOnMap).toEqual(day2.map.itemsOnMap);
+    }
+  });
+
   test("Hypochondriac penalty flags reset on transitionToDay2", () => {
     let state = withTraits(["hypochondriac"]);
     state = {
