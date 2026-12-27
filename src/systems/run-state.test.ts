@@ -1,7 +1,8 @@
 import { test, expect, describe } from "bun:test";
 import balance from "../data/balance.json";
 import { type Enemy, loadDay1Enemies } from "../world/enemy";
-import { loadDay1Map, tileAt } from "../world/map";
+import type { TilePos } from "../world/grid";
+import { allTiles, isGateClosed, loadDay1Map, tileAt } from "../world/map";
 import { mapFromDrawing } from "../world/map-drawing";
 import { generateMap } from "../procgen/procgen";
 import { createRng, nextRoll01 } from "../world/rng";
@@ -12,6 +13,7 @@ import {
   commitMove,
   planMove,
   putWeaponInHand,
+  reachableTiles,
   createRunState,
   createRunStateFromMap,
   pistolApCost,
@@ -186,13 +188,13 @@ describe("commitMove", () => {
     expect(result.reason).toBe("insufficient-ap");
   });
 
-  test("off-map target: returns ok=false with reason 'off-map'", () => {
+  test("off-map target: returns ok=false with reason 'unreachable'", () => {
     const state = fixtureState();
     const target = { col: -1, row: 0 };
     const result = commitMove(state, target);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
-    expect(result.reason).toBe("off-map");
+    expect(result.reason).toBe("unreachable");
   });
 
   test("rejects a move onto an enemy tile (treats enemy as blocked)", () => {
@@ -201,7 +203,118 @@ describe("commitMove", () => {
     const result = commitMove(state, enemy.position);
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
-    expect(result.reason).toBe("off-map");
+    expect(result.reason).toBe("unreachable");
+  });
+});
+
+describe("reachableTiles", () => {
+  /** The cost of each tile in the set, laid out like the map. */
+  function costs(state: RunState): string[] {
+    const rows = Array.from({ length: state.map.height }, () =>
+      Array.from({ length: state.map.width }, () => "-"),
+    );
+    for (const { pos, cost } of reachableTiles(state)) {
+      rows[pos.row][pos.col] = String(cost);
+    }
+    return rows.map((row) => row.join(""));
+  }
+
+  function stateOn(drawing: string, enemiesAt: TilePos[] = []): RunState {
+    return createRunStateFromMap({
+      seed: 1,
+      map: mapFromDrawing(drawing),
+      enemies: enemiesAt.map((position, i) => ({
+        ...loadDay1Enemies()[0],
+        id: `alien-${i}`,
+        position,
+      })),
+    });
+  }
+
+  test("is every tile within the AP left, without the protagonist's own", () => {
+    const open = `
+      .......
+      .......
+      ..@....
+      .......
+    `;
+    expect(costs(stateOn(open))).toEqual([
+      "43234--",
+      "321234-",
+      "21-1234",
+      "321234-",
+    ]);
+  });
+
+  test("goes around walls, enemies and the closed fire-escape, and crosses the stairwell", () => {
+    const state = stateOn(
+      `
+        ..#..
+        ..@S.
+        ..F..
+        .....
+      `,
+      [{ col: 1, row: 1 }],
+    );
+    // The alien and the gate leave the stairwell as the only way out.
+    expect(costs(state)).toEqual(["---23", "---12", "---23", "--434"]);
+  });
+
+  test("is empty without AP, and once the run has ended", () => {
+    const state = stateOn("@..");
+    const spent = {
+      ...state,
+      protagonist: { ...state.protagonist, currentAP: 0 },
+    };
+    expect(reachableTiles(spent)).toEqual([]);
+    const runEnd = { kind: "won", reason: "survived" } as const;
+    expect(reachableTiles({ ...state, runEnd })).toEqual([]);
+  });
+
+  test("holds exactly the tiles a move is accepted to, at the same cost, on generated maps", () => {
+    let gateInReach = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      for (const traits of [[], ["athletic"]] satisfies TraitId[][]) {
+        const state = createRunState({ seed, traits });
+        const tiles = allTiles(state.map);
+        // From the start, and from beside the fire-escape, where the gate counts.
+        const gate = tiles.find(({ pos }) =>
+          isGateClosed(state.map, pos, []),
+        )!.pos;
+        const besideGate = tiles.filter(
+          ({ pos, tile }) =>
+            tile.kind === "floor" &&
+            Math.abs(pos.col - gate.col) + Math.abs(pos.row - gate.row) === 1 &&
+            !state.enemies.some(
+              (e) => e.position.col === pos.col && e.position.row === pos.row,
+            ),
+        );
+        for (const position of [
+          state.map.start,
+          ...besideGate.map((t) => t.pos),
+        ]) {
+          const placed = {
+            ...state,
+            protagonist: { ...state.protagonist, position },
+          };
+          const accepted = tiles.flatMap(({ pos }) => {
+            const plan = planMove(placed, pos);
+            const isOwn = pos.col === position.col && pos.row === position.row;
+            return plan.ok && !isOwn ? [{ pos, cost: plan.cost }] : [];
+          });
+          const byPosition = (a: { pos: TilePos }, b: { pos: TilePos }) =>
+            a.pos.row - b.pos.row || a.pos.col - b.pos.col;
+          expect(reachableTiles(placed).sort(byPosition)).toEqual(accepted);
+          const hasGate = accepted.some(
+            ({ pos }) => pos.col === gate.col && pos.row === gate.row,
+          );
+          if (hasGate) gateInReach++;
+          if (traits.length === 0) expect(hasGate).toBe(false);
+        }
+      }
+    }
+    // The gate was in reach often enough for the check to mean something.
+    expect(gateInReach).toBeGreaterThan(50);
   });
 });
 
@@ -733,10 +846,22 @@ describe("Traits — Athletic gate enforcement (spec 0013)", () => {
     });
   });
 
-  test("planMove refuses a tile whose path crosses the gate without Athletic", () => {
+  test("planMove refuses a tile that only the gate leads to as 'unreachable' without Athletic", () => {
     const state = withGatedExitMap([]);
     const { col, row } = state.protagonist.position;
     expect(planMove(state, { col: col + 2, row })).toEqual({
+      ok: false,
+      reason: "unreachable",
+    });
+  });
+
+  test("planMove gives the gate as the reason however far the fire-escape is", () => {
+    const state = createRunStateFromMap({
+      seed: 1,
+      map: mapFromDrawing("@........F"),
+      enemies: [],
+    });
+    expect(planMove(state, { col: 9, row: 0 })).toEqual({
       ok: false,
       reason: "gated",
     });
@@ -752,6 +877,53 @@ describe("Traits — Athletic gate enforcement (spec 0013)", () => {
         { col: col + 1, row },
       ],
       cost: 1,
+    });
+  });
+
+  describe("with a longer way around the fire-escape", () => {
+    const BEYOND = { col: 2, row: 0 };
+
+    function withWayAround(traits: TraitId[], currentAP: number): RunState {
+      const state = createRunStateFromMap({
+        seed: 1,
+        map: mapFromDrawing(`
+          @F.
+          ...
+        `),
+        enemies: [],
+        traits,
+      });
+      return { ...state, protagonist: { ...state.protagonist, currentAP } };
+    }
+
+    test("a move takes it without Athletic, and costs what it costs", () => {
+      const path = [
+        { col: 0, row: 0 },
+        { col: 0, row: 1 },
+        { col: 1, row: 1 },
+        { col: 2, row: 1 },
+        { col: 2, row: 0 },
+      ];
+      const result = commitMove(withWayAround([], 4), BEYOND);
+      if (!result.ok) throw new Error(result.reason);
+      expect(result.path).toEqual(path);
+      expect(result.state.protagonist.position).toEqual(BEYOND);
+      expect(result.state.protagonist.currentAP).toBe(0);
+    });
+
+    test("a move is refused for lack of AP when only the short way is affordable", () => {
+      expect(planMove(withWayAround([], 3), BEYOND)).toEqual({
+        ok: false,
+        reason: "insufficient-ap",
+      });
+    });
+
+    test("a move crosses the fire-escape with Athletic", () => {
+      expect(planMove(withWayAround(["athletic"], 4), BEYOND)).toEqual({
+        ok: true,
+        path: [{ col: 0, row: 0 }, { col: 1, row: 0 }, BEYOND],
+        cost: 2,
+      });
     });
   });
 });

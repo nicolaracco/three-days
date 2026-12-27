@@ -58,7 +58,6 @@ import {
   isWalkable,
 } from "../world/map";
 import { cameraBounds, exitCaptionRects, mapGrid } from "../ui/map-view";
-import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../ui/orientation";
 import {
   DEFAULT_CHOICE,
@@ -77,9 +76,8 @@ import {
   PROTAGONIST_ID,
   type RunState,
   createRunState,
-  enemyTiles,
-  moveCost,
   putWeaponInHand,
+  reachableTiles,
 } from "../systems/run-state";
 import { isRangedWeapon } from "../world/weapon";
 
@@ -499,17 +497,8 @@ export class RunScene extends Phaser.Scene {
     this.targetingLayer.removeAll(true);
     if (this.state.activeTurn !== "player") return;
     if (this.state.protagonist.currentHP <= 0) return;
-    const { position, currentAP } = this.state.protagonist;
-    const candidates = reachableTiles(
-      position,
-      currentAP,
-      this.state.map,
-      enemyTiles(this.state),
-    );
-    for (const tile of candidates) {
-      const cost = moveCost(this.state, tile);
-      if (cost === null) continue;
-      const px = tileToPixel(tile, this.gridCfg);
+    for (const { pos, cost } of reachableTiles(this.state)) {
+      const px = tileToPixel(pos, this.gridCfg);
       const overlay = this.add
         .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.reachable, 0.18)
         .setOrigin(0, 0);

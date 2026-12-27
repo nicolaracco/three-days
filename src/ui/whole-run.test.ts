@@ -9,7 +9,7 @@ import { type Consequence, carryOut, endTurn } from "../systems/consequences";
 import { type RunState, createRunState, moveCost } from "../systems/run-state";
 import type { TilePos } from "../world/grid";
 import { allTiles } from "../world/map";
-import { bfs } from "../world/pathfind";
+import { shortestPath } from "../world/search";
 import {
   DEFAULT_CHOICE,
   type Tap,
@@ -79,10 +79,14 @@ function objectiveTile(state: RunState): TilePos {
 
 /** The furthest tile on the way to `goal` that can be reached now. */
 function tileTowards(state: RunState, goal: TilePos): TilePos | undefined {
-  const blocked = state.enemies
-    .map((e) => e.position)
-    .filter((p) => p.col !== goal.col || p.row !== goal.row);
-  const path = bfs(state.protagonist.position, goal, state.map, blocked) ?? [];
+  const isGoal = (p: TilePos) => p.col === goal.col && p.row === goal.row;
+  const isClosed = (p: TilePos) =>
+    !isGoal(p) &&
+    state.enemies.some(
+      (e) => e.position.col === p.col && e.position.row === p.row,
+    );
+  const start = state.protagonist.position;
+  const path = shortestPath(state.map, start, isClosed, isGoal) ?? [];
   return path.filter((pos) => moveCost(state, pos) !== null).pop();
 }
 

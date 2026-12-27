@@ -584,6 +584,25 @@ describe("detail line", () => {
     expect(detail(walled, onTile(ABOVE))).toBe("Wall");
   });
 
+  test("a tile that only a closed gate leads to is out of range", () => {
+    const beyond = onTile({ col: 2, row: 0 });
+    const map = mapFromDrawing("@F.");
+    expect(detail(run({ map }), beyond)).toBe("Floor · out of range");
+    expect(detail(run({ map, traits: ["athletic"] }), beyond)).toBe(
+      "Floor · cost 2 AP",
+    );
+  });
+
+  test("a tile past a closed gate shows the cost of the way around", () => {
+    const map = mapFromDrawing(`
+      @F.
+      ...
+    `);
+    expect(detail(run({ map }), onTile({ col: 2, row: 0 }))).toBe(
+      "Floor · cost 4 AP",
+    );
+  });
+
   test("an item on a tile is named, with the cost to reach it", () => {
     const state: RunState = {
       ...run(),
