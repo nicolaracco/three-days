@@ -21,3 +21,7 @@ Spec 0002 left both choices open and resolved only the second explicitly:
 - Randomness has to live in the state too: combat reads and advances `RunState.rngState` (see [ADR-0007](0007-seeded-rng.md)).
 - Events promised in specs 0002, 0003 and 0004 (`event:move-committed` and similar) were never built and are not needed for rules.
 - A rule computed in a scene escapes the reducers and their tests. The stun countdown did this until 2026-12-25: [ticket 05](../../.scratch/as-built-audit/issues/05-stun-rule-in-scene.md).
+
+## Amendments
+
+- 2026-12-27: the scene no longer calls the rules for actions and turns one by one. It calls `carryOut` or `endTurn`, which use them and return every consequence with its state ([ADR-0013](0013-consequences-played-back.md)). It still calls `putWeaponInHand` directly.

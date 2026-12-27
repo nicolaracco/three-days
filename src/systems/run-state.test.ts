@@ -1,9 +1,10 @@
 import { test, expect, describe } from "bun:test";
 import balance from "../data/balance.json";
-import { loadDay1Enemies } from "../world/enemy";
+import { type Enemy, loadDay1Enemies } from "../world/enemy";
 import { loadDay1Map } from "../world/map";
 import { generateMap } from "../procgen/procgen";
 import { createRng, nextRoll01 } from "../world/rng";
+import { commitAttack } from "./combat";
 import {
   advanceTurn,
   checkRunEnd,
@@ -591,6 +592,104 @@ describe("Traits — starting state (spec 0013)", () => {
   });
 });
 
+describe("Entering a map (spec 0021)", () => {
+  /** A run that has just entered the named map, played from Day 1. */
+  const entries: [string, (traits: TraitId[]) => RunState][] = [
+    ["Day 1", startRun],
+    ["the Lobby", (traits) => transitionToDay2(usedDay1(traits), "stairwell")],
+    [
+      "the Rooftop",
+      (traits) => transitionToDay2(usedDay1(traits), "fire-escape"),
+    ],
+  ];
+
+  function startRun(traits: TraitId[]): RunState {
+    return createRunStateFromMap({
+      seed: 1,
+      map: loadDay1Map(),
+      enemies: loadDay1Enemies(),
+      traits,
+    });
+  }
+
+  /** Day 1 after the protagonist was hurt and lost a turn's AP to it. */
+  function usedDay1(traits: TraitId[]): RunState {
+    return hurtDuringEnemyTurn(startRun(traits));
+  }
+
+  /** One enemy turn in which an adjacent melee alien hits once. */
+  function hurtDuringEnemyTurn(state: RunState): RunState {
+    const { col, row } = state.protagonist.position;
+    const attacker: Enemy = {
+      ...loadDay1Enemies()[0],
+      id: "attacker",
+      position: { col: col + 1, row },
+    };
+    const enemyTurn = advanceTurn({ ...state, enemies: [attacker] });
+    const attack = commitAttack(enemyTurn, {
+      attackerSide: "enemy",
+      attackerId: "attacker",
+      weaponId: "improvised-melee",
+      targetId: "protagonist",
+    });
+    if (!attack.ok || !attack.hit) throw new Error("expected a hit");
+    return advanceTurn(attack.state);
+  }
+
+  for (const [name, enter] of entries) {
+    test(`Athletic has 5 AP on the first turn of ${name}, then 4`, () => {
+      const state = enter(["athletic"]);
+      expect(state.protagonist.currentAP).toBe(5);
+      const nextTurn = advanceTurn(advanceTurn(state));
+      expect(nextTurn.protagonist.currentAP).toBe(4);
+    });
+
+    test(`Resourceful finds one extra medkit on the start tile of ${name}`, () => {
+      const state = enter(["resourceful"]);
+      expect(state.itemsOnMap).toEqual([
+        ...state.map.itemsOnMap,
+        { kind: "medkit", position: state.map.start },
+      ]);
+    });
+
+    test(`Hypochondriac loses 1 AP once on ${name}, after first being hurt`, () => {
+      const entered = enter(["hypochondriac"]);
+      expect(entered.protagonist.currentAP).toBe(4);
+      const hurtOnce = hurtDuringEnemyTurn(entered);
+      expect(hurtOnce.protagonist.currentAP).toBe(3);
+      const hurtTwice = hurtDuringEnemyTurn(hurtOnce);
+      expect(hurtTwice.protagonist.currentAP).toBe(4);
+    });
+  }
+
+  test("what is set when a run starts carries into Day 2 as Day 1 left it", () => {
+    const start = startRun(["resourceful", "hypochondriac"]);
+    expect(start.protagonist).toMatchObject({
+      currentHP: 6,
+      maxHP: 6,
+      inventory: { medkit: 2, flashbang: 1 },
+      pistolAmmo: 6,
+      pistolMagazines: 2,
+      weaponInHand: "pistol",
+    });
+    const carried = {
+      currentHP: 3,
+      maxHP: 6,
+      inventory: { medkit: 1, flashbang: 0 },
+      pistolAmmo: 2,
+      pistolMagazines: 1,
+      weaponInHand: "improvised-melee" as const,
+    };
+    const day1 = {
+      ...start,
+      protagonist: { ...start.protagonist, ...carried },
+    };
+    for (const exit of ["stairwell", "fire-escape"] as const) {
+      expect(transitionToDay2(day1, exit).protagonist).toMatchObject(carried);
+    }
+  });
+});
+
 describe("Traits — Athletic gate enforcement (spec 0013)", () => {
   function withGatedExitMap(traits: TraitId[]): RunState {
     const base = createRunStateFromMap({
@@ -862,6 +961,75 @@ describe("reloadPistol (spec 0015)", () => {
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     expect(result.reason).toBe("already-full");
+  });
+
+  test("with rounds left it costs the same, and those rounds are lost (spec 0021)", () => {
+    const base = emptyChamber();
+    const state = {
+      ...base,
+      protagonist: {
+        ...base.protagonist,
+        pistolAmmo: 4,
+        pistolMagazines: 2,
+        currentAP: 3,
+      },
+    };
+    const result = reloadPistol(state);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state).toEqual({
+      ...state,
+      protagonist: {
+        ...state.protagonist,
+        pistolAmmo: 6,
+        pistolMagazines: 1,
+        currentAP: 1,
+      },
+    });
+  });
+});
+
+describe("the first reason an action is refused (spec 0021)", () => {
+  const refusal = (
+    act: typeof reloadPistol | typeof useMedkit | typeof useFlashbang,
+    protagonist: Partial<RunState["protagonist"]>,
+    traits: RunState["traits"] = [],
+  ) => {
+    const state = fixtureState();
+    const result = act({
+      ...state,
+      traits,
+      protagonist: { ...state.protagonist, ...protagonist },
+    });
+    return result.ok ? null : result.reason;
+  };
+
+  test("reload: no magazines, then a full pistol, then AP", () => {
+    const full = { pistolAmmo: 6, currentAP: 0 };
+    expect(refusal(reloadPistol, { ...full, pistolMagazines: 0 })).toBe(
+      "no-magazines",
+    );
+    expect(refusal(reloadPistol, full)).toBe("already-full");
+    expect(refusal(reloadPistol, { ...full, pistolAmmo: 5 })).toBe(
+      "insufficient-ap",
+    );
+  });
+
+  test("medkit: Vigilant, then none carried, then full HP, then AP", () => {
+    const one = { inventory: { medkit: 1, flashbang: 0 }, currentAP: 0 };
+    const none = { inventory: { medkit: 0, flashbang: 0 }, currentAP: 0 };
+    expect(refusal(useMedkit, none, ["vigilant"])).toBe("trait-blocked");
+    expect(refusal(useMedkit, none)).toBe("no-item");
+    expect(refusal(useMedkit, one)).toBe("at-full-hp");
+    expect(refusal(useMedkit, { ...one, currentHP: 1 })).toBe(
+      "insufficient-ap",
+    );
+  });
+
+  test("flashbang: none carried, then AP", () => {
+    const none = { inventory: { medkit: 0, flashbang: 0 }, currentAP: 0 };
+    const one = { inventory: { medkit: 0, flashbang: 1 }, currentAP: 0 };
+    expect(refusal(useFlashbang, none)).toBe("no-item");
+    expect(refusal(useFlashbang, one)).toBe("insufficient-ap");
   });
 });
 

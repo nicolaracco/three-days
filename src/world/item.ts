@@ -6,7 +6,7 @@
  * floor; the item is a render overlay and a pickup-on-walk trigger.
  *
  * `pickupItemAt` is idempotent when no item is at the queried position —
- * makes it safe to call unconditionally from `afterPlayerMove`.
+ * makes it safe to call at the end of every move.
  */
 
 import type { TilePos } from "./grid";

@@ -1,21 +1,22 @@
 /**
- * Turn execution — enemy AI step / act / run-to-completion.
+ * What one enemy does next: a step or an attack.
  *
  * - `enemyStep` is the **move-only** primitive: walks one tile along the
  *   BFS path toward the protagonist, or returns `moved: false`.
  * - `enemyAct` is the **decision** layer (spec 0004+): if the enemy can
  *   attack (adjacent + AP ≥ weapon.apCost), it commits the attack;
  *   otherwise it falls back to `enemyStep`. A stunned enemy does neither
- *   and loses its turn (spec 0010). Returns a tagged-union so the scene
- *   knows whether to play a hit-flash or a move-tween.
- * - `runEnemyTurn` loops `enemyAct` per enemy until its turn is over.
+ *   and loses its turn (spec 0010).
+ *
+ * `endTurn` in `consequences.ts` calls `enemyAct` until each enemy's turn is
+ * over (spec 0021).
  */
 
 import { commitAttack } from "./combat";
 import type { TilePos } from "../world/grid";
 import { hasLoS } from "../world/los";
 import { bfs } from "../world/pathfind";
-import type { RunState } from "./run-state";
+import { PROTAGONIST_ID, type RunState } from "./run-state";
 
 export interface EnemyStepResult {
   state: RunState;
@@ -29,7 +30,7 @@ export type EnemyActResult =
       attackerId: string;
       damage: number;
       killed: boolean;
-      /** Spec 0014 — false on miss; the scene shows a MISS floater. */
+      /** Spec 0014 — false on a miss. */
       hit: boolean;
     }
   | {
@@ -183,9 +184,8 @@ function enemyStepTowardLoS(state: RunState, enemyId: string): EnemyStepResult {
  * Decide and apply one enemy action: skip the turn if stunned, else attack
  * if adjacent + AP-sufficient, else move one tile, else idle.
  *
- * Returns the new state plus a `kind` discriminator so callers (the scene)
- * can react: animate a hit flash for `"attacked"`, animate a sprite move
- * for `"moved"`, advance to the next enemy for `"stunned"` and `"idle"`.
+ * Returns the new state plus a `kind` discriminator. After `"stunned"` and
+ * `"idle"` the enemy's turn is over.
  */
 export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
   // Checked here too: a refused attack would otherwise fall back to a move.
@@ -212,7 +212,7 @@ export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
     attackerSide: "enemy",
     attackerId: enemyId,
     weaponId: enemy.weaponId,
-    targetId: "protagonist",
+    targetId: PROTAGONIST_ID,
   });
   if (attack.ok) {
     return {
@@ -244,28 +244,4 @@ export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
   }
 
   return { kind: "idle", state, enemyId };
-}
-
-/**
- * Run every enemy's full turn to completion.
- *
- * For each enemy in order, call `enemyAct` repeatedly until the enemy is
- * idle or stunned. Returns the final state. Stops early if the protagonist's HP
- * drops to 0 — no more enemies should act after the player has died.
- *
- * The scene typically calls `enemyAct` itself in a loop with a per-step
- * delay so that moves and attacks are visible. `runEnemyTurn` is the
- * headless equivalent.
- */
-export function runEnemyTurn(state: RunState): RunState {
-  let current = state;
-  for (const enemy of state.enemies) {
-    while (true) {
-      if (current.protagonist.currentHP <= 0) return current;
-      const result = enemyAct(current, enemy.id);
-      current = result.state;
-      if (result.kind === "idle" || result.kind === "stunned") break;
-    }
-  }
-  return current;
 }

@@ -1,9 +1,9 @@
 /**
  * RunState — the player's run-in-progress. Pure reducers; no Phaser.
  *
- * Spec 0003 adds `enemies` and `activeTurn`. The `endTurn` reducer from
- * spec 0002 is generalized into `advanceTurn`, which transitions the cycle
- * in either direction based on the current `activeTurn`.
+ * Spec 0003 adds `enemies` and `activeTurn`. `advanceTurn` only switches
+ * between the player turn and the enemy turn, in either direction. Ending the
+ * player turn, enemy actions included, is `endTurn` in `consequences.ts`.
  *
  * Spec 0010 adds `protagonist.inventory` and `itemsOnMap`, and exposes
  * `useMedkit` / `useFlashbang` reducers that mutate them along with AP
@@ -36,6 +36,11 @@ import type { TraitId } from "../world/trait";
 import type { CarriedWeaponId } from "../world/weapon";
 
 export type ActiveTurn = "player" | "enemy";
+
+/** Whoever moves, attacks or is attacked: `PROTAGONIST_ID` or an enemy's id. */
+export type ActorId = string;
+
+export const PROTAGONIST_ID: ActorId = "protagonist";
 
 /**
  * Spec 0011 — terminal run state. `null` while the run is in progress;
@@ -116,7 +121,7 @@ export type PlanMoveResult =
  *
  * On success, `path` is the BFS-shortest tile sequence from the
  * protagonist's pre-move position to `target`, inclusive of both
- * endpoints. The scene uses it to animate the move tile-by-tile.
+ * endpoints.
  */
 export type CommitMoveResult =
   | { ok: true; state: RunState; path: TilePos[] }
@@ -143,46 +148,82 @@ export function createRunStateFromMap(opts: {
   rngState?: number;
 }): RunState {
   const traits = opts.traits ?? [];
-  const inventory = startingInventoryForTraits(traits);
-  // Spec 0013: baseline starting medkits = 1 per GDD §6.2 (Hypochondriac
-  // says "instead of 1"); resourceful adds an extra medkit at the start
-  // tile rather than to inventory.
-  const itemsOnMap = (opts.itemsOnMap ?? opts.map.itemsOnMap.slice()).slice();
-  if (traits.includes("resourceful")) {
-    itemsOnMap.push({ kind: "medkit", position: opts.map.start });
-  }
-  // Athletic — +1 AP on the first turn of each map.
-  const startingAP = traits.includes("athletic")
-    ? balance.MAX_AP + 1
-    : balance.MAX_AP;
   return {
-    protagonist: {
-      position: opts.map.start,
-      currentAP: startingAP,
-      maxAP: balance.MAX_AP,
-      currentHP: balance.PROTAGONIST_HP,
-      maxHP: balance.PROTAGONIST_HP,
-      weaponInHand: "pistol",
-      inventory,
-      hypochondriacPenaltyPending: false,
-      hypochondriacTriggeredThisMap: false,
-      hypochondriacPenaltyThisTurn: false,
-      // Spec 0015: pistol starting state. Default 1 magazine; Resourceful
-      // adds a second per GDD §6.2.
-      pistolAmmo: balance.PISTOL_MAG_SIZE,
-      pistolMagazines: traits.includes("resourceful") ? 2 : 1,
-    },
-    enemies: opts.enemies ?? loadDay1Enemies(),
-    itemsOnMap,
-    activeTurn: "player",
-    map: opts.map,
+    ...enterMap(
+      {
+        currentHP: balance.PROTAGONIST_HP,
+        maxHP: balance.PROTAGONIST_HP,
+        maxAP: balance.MAX_AP,
+        weaponInHand: "pistol",
+        inventory: startingInventoryForTraits(traits),
+        // Spec 0015: pistol starting state. Default 1 magazine; Resourceful
+        // adds a second per GDD §6.2.
+        pistolAmmo: balance.PISTOL_MAG_SIZE,
+        pistolMagazines: traits.includes("resourceful") ? 2 : 1,
+      },
+      traits,
+      {
+        map: opts.map,
+        enemies: opts.enemies ?? loadDay1Enemies(),
+        itemsOnMap: opts.itemsOnMap,
+      },
+    ),
     seed: opts.seed,
-    turn: 1,
     currentDay: 1,
     day2MapKey: null,
     runEnd: null,
     traits,
     rngState: opts.rngState ?? opts.seed >>> 0,
+  };
+}
+
+/** What the protagonist brings onto a map: set at run start, kept on Day 2. */
+type CarriedProtagonist = Omit<
+  RunState["protagonist"],
+  | "position"
+  | "currentAP"
+  | "hypochondriacPenaltyPending"
+  | "hypochondriacTriggeredThisMap"
+  | "hypochondriacPenaltyThisTurn"
+>;
+
+/**
+ * Spec 0021 — put the protagonist on a map, on either day: everything that
+ * starts afresh there, including the trait effects that apply on each map.
+ * `itemsOnMap` replaces the items authored on the map.
+ */
+function enterMap(
+  carried: CarriedProtagonist,
+  traits: TraitId[],
+  entered: { map: Day1Map; enemies: Enemy[]; itemsOnMap?: Item[] },
+): Pick<
+  RunState,
+  "protagonist" | "enemies" | "itemsOnMap" | "activeTurn" | "map" | "turn"
+> {
+  const { map, enemies } = entered;
+  const itemsOnMap = (entered.itemsOnMap ?? map.itemsOnMap).slice();
+  // Resourceful: an extra medkit on the start tile, not in the inventory.
+  if (traits.includes("resourceful")) {
+    itemsOnMap.push({ kind: "medkit", position: map.start });
+  }
+  return {
+    protagonist: {
+      ...carried,
+      position: map.start,
+      // Athletic: +1 AP on the first turn of each map.
+      currentAP: traits.includes("athletic")
+        ? carried.maxAP + 1
+        : carried.maxAP,
+      // Hypochondriac: the penalty can fire once on each map.
+      hypochondriacPenaltyPending: false,
+      hypochondriacTriggeredThisMap: false,
+      hypochondriacPenaltyThisTurn: false,
+    },
+    enemies,
+    itemsOnMap,
+    activeTurn: "player",
+    map,
+    turn: 1,
   };
 }
 
@@ -342,10 +383,8 @@ export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
  *   `currentAP` to `maxAP`; increments `state.turn` (one full cycle = one
  *   turn).
  *
- * The scene calls this once when the player presses End Turn, then runs the
- * enemy turn (e.g. via `runEnemyTurn` from `turn.ts`), then calls this
- * again to hand control back. Once the run has ended it returns the input
- * unchanged.
+ * `endTurn` calls this before and after the enemies act (spec 0021). Once the
+ * run has ended it returns the input unchanged.
  */
 export function advanceTurn(state: RunState): RunState {
   if (state.runEnd !== null) return state;
@@ -382,46 +421,65 @@ export function advanceTurn(state: RunState): RunState {
 // ----- Items (spec 0010) -----
 
 /**
- * Tagged result for `useMedkit` / `useFlashbang`. The reasons are
- * disjoint per item:
- *   - `useMedkit`: `"no-item" | "insufficient-ap" | "at-full-hp" | "trait-blocked"`
- *   - `useFlashbang`: `"no-item" | "insufficient-ap"`
- *
- * The `"trait-blocked"` reason fires when Vigilant is active per spec 0013
- * (cannot heal mid-map). Captured in a single union for ergonomics;
- * callers narrow on `ok` and on the specific reason as needed.
+ * Whether the protagonist's situation allows an action, and its AP cost, or
+ * the first reason why not (spec 0021). Whose turn it is and the run end are
+ * left out: the panel also asks during the enemy turn, and must read the same.
  */
+export type ActionCheck<Reason extends string> =
+  | { ok: true; cost: number }
+  | { ok: false; reason: Reason };
+
+export type MedkitRefusal =
+  | "trait-blocked"
+  | "no-item"
+  | "at-full-hp"
+  | "insufficient-ap";
+
+export type FlashbangRefusal = "no-item" | "insufficient-ap";
+
+/** Tagged result for `useMedkit` / `useFlashbang`. */
 export type UseItemResult =
   | { ok: true; state: RunState; stunned: number }
-  | {
-      ok: false;
-      reason:
-        | "no-item"
-        | "insufficient-ap"
-        | "at-full-hp"
-        | "trait-blocked"
-        | "run-ended";
-    };
+  | { ok: false; reason: MedkitRefusal | FlashbangRefusal | "run-ended" };
 
-/**
- * Heal the protagonist by `ITEM_MEDKIT_HEAL` (capped at `maxHP`),
- * decrement `inventory.medkit`, decrement `currentAP`. Rejects if no
- * medkit, no AP, or already at full HP (per spec 0010 open-question
- * resolution: at-full-hp use is a no-op rejection, not a wasted item).
- */
-export function useMedkit(state: RunState): UseItemResult {
-  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+export function checkMedkit(state: RunState): ActionCheck<MedkitRefusal> {
   const p = state.protagonist;
-  // Spec 0013: Vigilant cannot heal mid-map. Reject before any other
-  // check so the trait's gameplay rule reads as the headline reason.
+  // Spec 0013: Vigilant can never heal, so that reason comes before any other.
   if (state.traits.includes("vigilant")) {
     return { ok: false, reason: "trait-blocked" };
   }
   if (p.inventory.medkit <= 0) return { ok: false, reason: "no-item" };
-  if (p.currentAP < balance.USE_ITEM_AP_COST) {
-    return { ok: false, reason: "insufficient-ap" };
-  }
   if (p.currentHP >= p.maxHP) return { ok: false, reason: "at-full-hp" };
+  return checkAp(state, balance.USE_ITEM_AP_COST);
+}
+
+export function checkFlashbang(state: RunState): ActionCheck<FlashbangRefusal> {
+  if (state.protagonist.inventory.flashbang <= 0) {
+    return { ok: false, reason: "no-item" };
+  }
+  return checkAp(state, balance.USE_ITEM_AP_COST);
+}
+
+function checkAp(
+  state: RunState,
+  cost: number,
+): ActionCheck<"insufficient-ap"> {
+  return state.protagonist.currentAP < cost
+    ? { ok: false, reason: "insufficient-ap" }
+    : { ok: true, cost };
+}
+
+/**
+ * Heal the protagonist by `ITEM_MEDKIT_HEAL` (capped at `maxHP`),
+ * decrement `inventory.medkit`, decrement `currentAP`. Refused when
+ * `checkMedkit` refuses it (per spec 0010 open-question resolution:
+ * at-full-hp use is a no-op rejection, not a wasted item).
+ */
+export function useMedkit(state: RunState): UseItemResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+  const check = checkMedkit(state);
+  if (!check.ok) return check;
+  const p = state.protagonist;
   const nextHP = Math.min(p.maxHP, p.currentHP + balance.ITEM_MEDKIT_HEAL);
   return {
     ok: true,
@@ -431,7 +489,7 @@ export function useMedkit(state: RunState): UseItemResult {
       protagonist: {
         ...p,
         currentHP: nextHP,
-        currentAP: p.currentAP - balance.USE_ITEM_AP_COST,
+        currentAP: p.currentAP - check.cost,
         inventory: { ...p.inventory, medkit: p.inventory.medkit - 1 },
       },
     },
@@ -455,11 +513,9 @@ export function enemiesInFlashbangReach(state: RunState): Enemy[] {
  */
 export function useFlashbang(state: RunState): UseItemResult {
   if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+  const check = checkFlashbang(state);
+  if (!check.ok) return check;
   const p = state.protagonist;
-  if (p.inventory.flashbang <= 0) return { ok: false, reason: "no-item" };
-  if (p.currentAP < balance.USE_ITEM_AP_COST) {
-    return { ok: false, reason: "insufficient-ap" };
-  }
   const stunned = enemiesInFlashbangReach(state);
   const nextEnemies = state.enemies.map((e) =>
     stunned.includes(e) ? { ...e, stunnedTurns: 1 } : e,
@@ -472,7 +528,7 @@ export function useFlashbang(state: RunState): UseItemResult {
       enemies: nextEnemies,
       protagonist: {
         ...p,
-        currentAP: p.currentAP - balance.USE_ITEM_AP_COST,
+        currentAP: p.currentAP - check.cost,
         inventory: { ...p.inventory, flashbang: p.inventory.flashbang - 1 },
       },
     },
@@ -482,13 +538,12 @@ export function useFlashbang(state: RunState): UseItemResult {
 // ----- Day chain (spec 0011) -----
 
 /**
- * Transition the run from Day 1 to Day 2. The protagonist's HP and
- * inventory carry forward; the map, enemies, items, and turn counter
- * reset to the Day-2 authored data. Pure: returns a fresh `RunState`.
+ * Transition the run from Day 1 to Day 2. What the protagonist carries is
+ * kept; `enterMap` sets everything else. Pure: returns a fresh `RunState`.
  *
  * Caller guarantees `state.currentDay === 1` and the player has just
- * stepped onto an exit tile of `exitType`. Defensive checks live in
- * the scene, not here — the reducer trusts its input shape.
+ * stepped onto an exit tile of `exitType`. `carryOut` checks both, not this
+ * function.
  */
 export function transitionToDay2(
   state: RunState,
@@ -496,46 +551,19 @@ export function transitionToDay2(
 ): RunState {
   const key: Day2MapKey = exitType === "stairwell" ? "lobby" : "rooftop";
   const bundle = loadDay2Map(key);
-  // Spec 0013: trait-derived map-entry effects fire again on Day 2 —
-  // Athletic's +1 AP applies to the first turn of THIS map; Resourceful
-  // adds another medkit at the Day-2 start tile; Hypochondriac flags
-  // reset so the penalty can fire once on this map too.
-  const athletic = state.traits.includes("athletic");
-  const resourceful = state.traits.includes("resourceful");
-  const itemsOnMap = bundle.map.itemsOnMap.slice();
-  if (resourceful) {
-    itemsOnMap.push({ kind: "medkit", position: bundle.map.start });
-  }
   return {
     ...state,
-    map: bundle.map,
-    enemies: bundle.enemies,
-    itemsOnMap,
-    activeTurn: "player",
-    turn: 1,
+    ...enterMap(state.protagonist, state.traits, bundle),
     currentDay: 2,
     day2MapKey: key,
     runEnd: null,
-    protagonist: {
-      ...state.protagonist,
-      position: bundle.map.start,
-      currentAP: athletic
-        ? state.protagonist.maxAP + 1
-        : state.protagonist.maxAP,
-      hypochondriacPenaltyPending: false,
-      hypochondriacTriggeredThisMap: false,
-      hypochondriacPenaltyThisTurn: false,
-      // currentHP, inventory and the weapon in hand carry forward — players
-      // keep what they earned and chose.
-    },
   };
 }
 
 /**
  * Compute the run's terminal state. Idempotent — once `state.runEnd`
- * is set, subsequent calls return the input unchanged. The scene calls
- * this after every state mutation that could change a win/loss bit
- * (post-attack, post-enemy-turn, post-transition, post-medkit, etc.).
+ * is set, subsequent calls return the input unchanged. Called after every
+ * attack and at the start of each player turn (spec 0021).
  *
  * Win conditions:
  *   - Day 2 lobby: `commander-dead` once no enemy with `isCommander`
@@ -573,11 +601,22 @@ export function checkRunEnd(state: RunState): RunState {
   return state;
 }
 
+// ----- Whose turn it is (spec 0021) -----
+
+/** Why the player can do nothing at all now. */
+export type TurnRefusal = "not-player-turn" | "run-ended";
+
+/** Null in the player turn of a run that has not ended. */
+export function turnRefusal(state: RunState): TurnRefusal | null {
+  if (state.runEnd !== null) return "run-ended";
+  return state.activeTurn === "player" ? null : "not-player-turn";
+}
+
 // ----- Weapon in hand (spec 0019) -----
 
 export type PutWeaponInHandResult =
   | { ok: true; state: RunState }
-  | { ok: false; reason: "not-player-turn" | "run-ended" };
+  | { ok: false; reason: TurnRefusal };
 
 /**
  * Change the weapon in hand. Free, and allowed even when the weapon cannot
@@ -587,10 +626,8 @@ export function putWeaponInHand(
   state: RunState,
   weaponInHand: CarriedWeaponId,
 ): PutWeaponInHandResult {
-  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
-  if (state.activeTurn !== "player") {
-    return { ok: false, reason: "not-player-turn" };
-  }
+  const reason = turnRefusal(state);
+  if (reason) return { ok: false, reason };
   return {
     ok: true,
     state: { ...state, protagonist: { ...state.protagonist, weaponInHand } },
@@ -607,31 +644,32 @@ export function pistolApCost(traits: TraitId[]): number {
   return traits.includes("marksman") ? 1 : balance.ATTACK_AP_COST;
 }
 
+export type ReloadRefusal = "no-magazines" | "already-full" | "insufficient-ap";
+
 export type ReloadResult =
   | { ok: true; state: RunState }
-  | {
-      ok: false;
-      reason: "no-magazines" | "insufficient-ap" | "already-full" | "run-ended";
-    };
+  | { ok: false; reason: ReloadRefusal | "run-ended" };
+
+export function checkReload(state: RunState): ActionCheck<ReloadRefusal> {
+  const p = state.protagonist;
+  if (p.pistolMagazines <= 0) return { ok: false, reason: "no-magazines" };
+  if (p.pistolAmmo >= balance.PISTOL_MAG_SIZE) {
+    return { ok: false, reason: "already-full" };
+  }
+  return checkAp(state, balance.RELOAD_AP_COST);
+}
 
 /**
  * Spec 0015 — refill the pistol from a spare magazine. Costs
  * `RELOAD_AP_COST` AP regardless of trait (Marksman discounts
- * shots, not reloads). Rejects when no spare, no AP, or the
- * chamber is already full.
+ * shots, not reloads). Rounds still in the pistol are lost (spec 0021).
+ * Refused when `checkReload` refuses it.
  */
 export function reloadPistol(state: RunState): ReloadResult {
   if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+  const check = checkReload(state);
+  if (!check.ok) return check;
   const p = state.protagonist;
-  if (p.pistolAmmo >= balance.PISTOL_MAG_SIZE) {
-    return { ok: false, reason: "already-full" };
-  }
-  if (p.pistolMagazines <= 0) {
-    return { ok: false, reason: "no-magazines" };
-  }
-  if (p.currentAP < balance.RELOAD_AP_COST) {
-    return { ok: false, reason: "insufficient-ap" };
-  }
   return {
     ok: true,
     state: {
@@ -640,7 +678,7 @@ export function reloadPistol(state: RunState): ReloadResult {
         ...p,
         pistolAmmo: balance.PISTOL_MAG_SIZE,
         pistolMagazines: p.pistolMagazines - 1,
-        currentAP: p.currentAP - balance.RELOAD_AP_COST,
+        currentAP: p.currentAP - check.cost,
       },
     },
   };

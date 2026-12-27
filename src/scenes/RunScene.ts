@@ -5,12 +5,16 @@
  * targeting, confirm flow, orientation overlay, enemy pathfinding, turn
  * cycle, player tile-by-tile movement animation.
  *
- * Spec 0004 adds HP bars, the player's attack, the enemy turn loop and the
- * white flash on a damaged unit.
+ * Spec 0004 adds HP bars, the player's attack and the white flash on a damaged
+ * unit.
  *
  * Spec 0019: `playerOptions` decides what the panel offers, which enemies are
  * marked and what the detail line says. This scene draws the map, `ui/` draws
  * the HUD, panel and overlays, and taps come back here.
+ *
+ * Spec 0021: `tapResult` decides what a tap selects, stages or confirms. This
+ * scene passes taps on. `carryOut` works out an action to the end and `endTurn`
+ * the whole enemy turn, and this scene plays the consequences back (ADR-0013).
  *
  * Per ADR-0008: tile interaction goes through a single scene-level
  * `pointerdown` handler that calls `pixelToTile`. Tiles are dumb
@@ -18,7 +22,7 @@
  * their own ≥ 44×44 hit areas.
  *
  * Per ADR-0004: scene logic stays thin. State changes call into pure
- * reducers in `systems/run-state.ts`, `systems/combat.ts`, `systems/turn.ts`.
+ * reducers in `systems/`.
  */
 
 import Phaser from "phaser";
@@ -32,10 +36,10 @@ import {
   createRotateOverlay,
   createRunEndOverlay,
 } from "../ui/overlays";
-import { type Panel, type PanelButtonId, createPanel } from "../ui/panel";
+import { type Panel, createPanel } from "../ui/panel";
 import { hudContent, runEndText } from "../ui/status-text";
 import { COLOR, MIN_FONT_SIZE } from "../ui/style";
-import { commitAttack } from "../systems/combat";
+import { type Consequence, carryOut, endTurn } from "../systems/consequences";
 import type { HitChance } from "../systems/cover";
 import {
   type GridConfig,
@@ -45,7 +49,6 @@ import {
   pixelToTile,
   tileToPixel,
 } from "../world/grid";
-import { pickupItemAt } from "../world/item";
 import { hasLoS } from "../world/los";
 import type { TraitId } from "../world/trait";
 import type { ExitTile, ExitType } from "../world/map";
@@ -53,28 +56,27 @@ import { cameraBounds, exitCaptionRects, mapGrid } from "../ui/map-view";
 import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../ui/orientation";
 import {
-  type ActionId,
+  DEFAULT_CHOICE,
+  type Tap,
+  choiceAfterAction,
+  choiceAfterConsequence,
+  tapResult,
+} from "../ui/player-choice";
+import {
+  type PlayerChoice,
   type PlayerOptions,
-  type Selection,
   type StagedAction,
   playerOptions,
 } from "../ui/player-options";
 import {
+  PROTAGONIST_ID,
   type RunState,
-  advanceTurn,
-  checkRunEnd,
-  commitMove,
   createRunState,
   enemyTiles,
   moveCost,
   putWeaponInHand,
-  reloadPistol,
-  transitionToDay2,
-  useFlashbang,
-  useMedkit,
 } from "../systems/run-state";
-import { enemyAct } from "../systems/turn";
-import { type CarriedWeaponId, getWeapon } from "../world/weapon";
+import { isRangedWeapon } from "../world/weapon";
 
 const TILE_SIZE = viewport.TILE_SIZE;
 const HUD_HEIGHT = viewport.HUD_HEIGHT;
@@ -131,10 +133,7 @@ const PIP_STRIP_PADDING = 1;
 export class RunScene extends Phaser.Scene {
   private state!: RunState;
   private gridCfg!: GridConfig;
-  private staged: StagedAction | null = null;
-  private selection: Selection = { kind: "protagonist" };
-  /** Spec 0019 — dimmed action just tapped; the detail line says why. */
-  private refusedAction: ActionId | null = null;
+  private choice: PlayerChoice = DEFAULT_CHOICE;
   private isOrientationLocked = false;
   private isAnimating = false;
 
@@ -179,9 +178,9 @@ export class RunScene extends Phaser.Scene {
   private runEndOverlay!: RunEndOverlay;
   /**
    * Spec 0011 — `init`-stage payload used to skip the procgen Day-1
-   * setup and adopt a pre-built `RunState` (the post-`transitionToDay2`
-   * state). The scene calls `this.scene.restart({ initialState })` to
-   * flip into Day 2; `create` reads this on the next tick.
+   * setup and adopt a pre-built `RunState` (already on Day 2). The scene
+   * calls `this.scene.restart({ initialState })` to flip into Day 2;
+   * `create` reads this on the next tick.
    */
   private initialState: RunState | null = null;
   /** Spec 0013 — trait payload from `TraitsScene` for a fresh Day-1 run. */
@@ -208,7 +207,7 @@ export class RunScene extends Phaser.Scene {
   /**
    * Spec 0011 — receive the transition payload before `create` runs.
    * Phaser calls `init(data)` on every (re)start; `data.initialState`
-   * carries the post-`transitionToDay2` state we want to adopt
+   * carries the Day 2 state we want to adopt
    * verbatim instead of running procgen for a fresh Day-1 run.
    *
    * Spec 0013 — `data.traits` is the trait payload from `TraitsScene`
@@ -231,6 +230,8 @@ export class RunScene extends Phaser.Scene {
       });
     this.initialState = null;
     this.initialTraits = null;
+    // An exit restarts the scene before its playback ends.
+    this.isAnimating = false;
 
     this.gridCfg = mapGrid(this.state.map);
 
@@ -244,7 +245,7 @@ export class RunScene extends Phaser.Scene {
     this.renderProtagonist();
     this.markPipsLayer = this.add.container(0, 0);
     this.hud = createHud(this, () => this.endTurnAction());
-    this.panel = createPanel(this, (button) => this.tapPanelButton(button));
+    this.panel = createPanel(this, (button) => this.handleTap(button));
     this.rotateOverlay = createRotateOverlay(this);
     this.runEndOverlay = createRunEndOverlay(this);
 
@@ -423,11 +424,7 @@ export class RunScene extends Phaser.Scene {
 
   /** What `playerOptions` offers for the current selection and stage. */
   private options(): PlayerOptions {
-    return playerOptions(this.state, {
-      selection: this.selection,
-      staged: this.staged,
-      refusedAction: this.refusedAction,
-    });
+    return playerOptions(this.state, this.choice);
   }
 
   /** Spec 0019 — ring and hit-chance pips on every enemy that can be hit. */
@@ -530,7 +527,6 @@ export class RunScene extends Phaser.Scene {
 
   private refreshStagedHalo(): void {
     this.stagedLayer.removeAll(true);
-    if (!this.staged) return;
     const tile = this.getStagedTile();
     if (!tile) return;
     const px = tileToPixel(tile, this.gridCfg);
@@ -542,7 +538,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   private getStagedTile(): TilePos | null {
-    const staged = this.staged;
+    const { staged } = this.choice;
     if (!staged) return null;
     if (staged.kind === "move") return staged.pos;
     if (staged.kind === "attack") {
@@ -640,7 +636,7 @@ export class RunScene extends Phaser.Scene {
       weapons,
       actions,
       canConfirm,
-      isAttackStaged: this.staged?.kind === "attack",
+      isAttackStaged: this.choice.staged?.kind === "attack",
       isWaiting: !this.isPlayersMoment,
     });
     this.refreshStagedHalo();
@@ -649,11 +645,6 @@ export class RunScene extends Phaser.Scene {
   // ----- Input handling -----
 
   private handlePointerDown(pointer: Phaser.Input.Pointer): void {
-    if (this.isOrientationLocked) return;
-    if (this.isAnimating) return;
-    // Not `isInputLocked`: taps during the enemy turn may still inspect.
-    if (this.state.runEnd !== null) return;
-    if (this.state.protagonist.currentHP <= 0) return;
     // Reject taps that landed in the screen-space HUD or panel band: these
     // are scrollFactor(0) overlays that obscure whatever map tiles happen
     // to sit beneath them in world space, so pointer.worldY would point at
@@ -667,160 +658,197 @@ export class RunScene extends Phaser.Scene {
         this.gridCfg,
       )
     ) {
-      // ADR-0008: a tap outside any target cancels what is staged.
-      this.select({ kind: "protagonist" });
+      this.handleTap({ kind: "outside-map" });
       return;
     }
-    const tile = pixelToTile(px, this.gridCfg);
-    this.handleTileTap(tile);
+    this.handleTap({ kind: "tile", pos: pixelToTile(px, this.gridCfg) });
   }
 
-  private handleTileTap(tile: TilePos): void {
-    const protagonist = this.state.protagonist.position;
-    const onProtagonist =
-      tile.col === protagonist.col && tile.row === protagonist.row;
-
-    if (onProtagonist) {
-      this.select({ kind: "protagonist" });
-      return;
-    }
-
-    const enemy = this.state.enemies.find(
-      (e) => e.position.col === tile.col && e.position.row === tile.row,
-    );
-    if (enemy) {
-      const isStaged =
-        this.staged?.kind === "attack" && this.staged.targetId === enemy.id;
-      if (isStaged && this.state.activeTurn === "player") {
-        this.commitStagedAttack();
-        return;
-      }
-      // A marked enemy is one the weapon in hand can hit now.
-      const canHit = this.options().marks.some((m) => m.enemyId === enemy.id);
-      this.select(
-        { kind: "enemy", id: enemy.id },
-        canHit ? { kind: "attack", targetId: enemy.id } : null,
-      );
-      return;
-    }
-
-    // During the enemy turn, taps still update the selection (read-only).
-    const canMove =
-      this.state.activeTurn === "player" && moveCost(this.state, tile) !== null;
-    if (
-      canMove &&
-      this.staged?.kind === "move" &&
-      this.staged.pos.col === tile.col &&
-      this.staged.pos.row === tile.row
-    ) {
-      this.commitStagedMove();
-      return;
-    }
-    this.select(
-      { kind: "tile", pos: tile },
-      canMove ? { kind: "move", pos: tile } : null,
-    );
-  }
-
-  /** Select something and replace whatever was staged. */
-  private select(
-    selection: Selection,
-    staged: StagedAction | null = null,
-  ): void {
-    this.selection = selection;
-    this.staged = staged;
-    this.clearPanelMessages();
-    this.refreshPanel();
-  }
-
-  private tapPanelButton(button: PanelButtonId): void {
-    if (this.isInputLocked) return;
-    switch (button.kind) {
-      case "weapon":
-        this.tapWeapon(button.id);
-        break;
-      case "action":
-        this.tapAction(button.id);
-        break;
-      case "confirm":
-        this.confirmStaged();
-        break;
-    }
-  }
-
-  private tapWeapon(id: CarriedWeaponId): void {
-    this.clearPanelMessages();
-    if (id !== this.state.protagonist.weaponInHand) {
-      const result = putWeaponInHand(this.state, id);
+  private handleTap(tap: Tap): void {
+    // Not `isInputLocked`: taps during the enemy turn may still inspect.
+    if (this.isOrientationLocked || this.isAnimating) return;
+    const { choice, request } = tapResult(this.state, this.choice, tap);
+    if (request?.kind === "put-in-hand") {
+      const result = putWeaponInHand(this.state, request.weapon);
       if (!result.ok) return;
       this.state = result.state;
-      this.staged = null;
       this.refreshMarks();
     }
+    this.adoptChoice(choice);
+    if (request?.kind === "act") this.act(request.action);
+  }
+
+  private adoptChoice(choice: PlayerChoice): void {
+    this.choice = choice;
+    this.clearTransientPanelHint();
     this.refreshPanel();
   }
 
-  /** Tap on an action button: explain, stage, or carry out what is staged. */
-  private tapAction(id: ActionId): void {
-    const action = this.options().actions.find((a) => a.id === id);
-    if (!action) return;
-    this.clearPanelMessages();
-    if (action.blocked !== null) {
-      this.refusedAction = action.id;
-    } else if (action.staged) {
-      this.confirmStaged();
-      return;
-    } else {
-      this.staged = { kind: action.id };
-    }
-    this.refreshPanel();
-  }
-
-  /** Drop the refusal and any hint, so the line answers the latest tap. */
-  private clearPanelMessages(): void {
-    this.refusedAction = null;
+  /** So that the detail line answers the latest tap. */
+  private clearTransientPanelHint(): void {
     this.transientPanelHint = null;
     this.transientPanelHintTimer?.remove();
     this.transientPanelHintTimer = null;
   }
 
-  private confirmStaged(): void {
-    if (!this.staged) return;
-    this.clearPanelMessages();
-    switch (this.staged.kind) {
-      case "move":
-        this.commitStagedMove();
-        break;
+  // ----- Actions and their playback (ADR-0013) -----
+
+  private act(action: StagedAction): void {
+    const result = carryOut(this.state, action);
+    if (!result.ok) return;
+    const { consequences } = result;
+    // Until the last one has played, a tap would act on an unseen state.
+    this.isAnimating = true;
+    this.adoptChoice(
+      choiceAfterAction(consequences[0].state, this.choice, action),
+    );
+    this.play(consequences);
+  }
+
+  private endTurnAction(): void {
+    if (this.isInputLocked) return;
+    const result = endTurn(this.state);
+    if (!result.ok) return;
+    // Not `isAnimating`: the player may inspect while the enemy turn plays, and
+    // every state in it refuses the taps that would act.
+    this.play(result.consequences);
+  }
+
+  /** Show the consequences in order, each with the state right after it. */
+  private play(consequences: Consequence[]): void {
+    const [next, ...rest] = consequences;
+    if (!next) {
+      this.isAnimating = false;
+      this.refreshAll();
+      return;
+    }
+    if (next.kind === "exit") {
+      // Phaser tears down every game object, so Day 2 starts clean.
+      this.refreshAll();
+      this.scene.restart({ initialState: next.state });
+      return;
+    }
+    const before = this.state;
+    this.state = next.state;
+    this.choice = choiceAfterConsequence(this.choice, next);
+    const duration = this.show(next, before);
+    if (duration === 0) this.play(rest);
+    else this.time.delayedCall(duration, () => this.play(rest));
+  }
+
+  /**
+   * Draw one consequence and return how long it stays on screen (ms). What
+   * takes no time is drawn by the refresh that ends the playback.
+   */
+  private show(consequence: Consequence, before: RunState): number {
+    switch (consequence.kind) {
+      case "step":
+        return consequence.actorId === PROTAGONIST_ID
+          ? this.showProtagonistStep(consequence)
+          : this.showEnemyStep();
       case "attack":
-        this.commitStagedAttack();
-        break;
-      case "reload":
-        this.applyAction(reloadPistol(this.state));
-        break;
-      case "medkit":
-        this.applyAction(useMedkit(this.state));
-        break;
+        return consequence.attackerId === PROTAGONIST_ID
+          ? this.showProtagonistAttack(consequence, before)
+          : this.showEnemyAttack(consequence);
+      case "enemy-turn":
+        this.clearTransientPanelHint();
+        this.refreshPanel();
+        this.refreshMarks();
+        this.refreshTargeting();
+        this.refreshHUD();
+        return 0;
+      case "turn-lost":
+        this.refreshEnemySprites();
+        this.refreshPanel();
+        return 0;
       case "flashbang":
-        this.commitUseFlashbang();
-        break;
+        if (consequence.stunned === 0) {
+          this.showTransientPanelHint("No enemies in range");
+        }
+        return 0;
+      case "run-end":
+        this.runEndOverlay.show(runEndText(consequence.state));
+        return 0;
+      default:
+        return 0;
     }
   }
 
-  /** Adopt the result of a reload or item, and drop the stage either way. */
-  private applyAction(
-    result: { ok: true; state: RunState } | { ok: false },
-  ): void {
-    if (result.ok) this.state = result.state;
-    this.staged = null;
-    this.refreshAll();
+  private showProtagonistStep({
+    to,
+  }: Extract<Consequence, { kind: "step" }>): number {
+    this.targetingLayer.removeAll(true);
+    const px = tileToPixel(to, this.gridCfg);
+    this.protagonistSprite.setPosition(
+      px.x + TILE_SIZE / 2,
+      px.y + TILE_SIZE / 2,
+    );
+    this.refreshMarks();
+    this.refreshHUD();
+    this.refreshHpBars();
+    this.refreshPanel();
+    return MOVE_STEP_DELAY_MS;
   }
 
-  private commitUseFlashbang(): void {
-    const result = useFlashbang(this.state);
-    if (result.ok && result.stunned === 0) {
-      this.showTransientPanelHint("No enemies in range");
+  private showEnemyStep(): number {
+    this.refreshLosCones();
+    this.refreshEnemySprites();
+    this.refreshHpBars();
+    this.refreshPanel();
+    return MOVE_STEP_DELAY_MS;
+  }
+
+  /**
+   * Enemy sprites are refreshed only once the flash ends: doing it earlier
+   * would reset the flash and despawn a killed enemy before the hit is seen.
+   */
+  private showProtagonistAttack(
+    attack: Extract<Consequence, { kind: "attack" }>,
+    before: RunState,
+  ): number {
+    const { targetId, weaponId, hit, killed } = attack;
+    const target = before.enemies.find((e) => e.id === targetId);
+    const targetSprite = this.enemySprites.get(targetId);
+    if (target) {
+      // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
+      if (isRangedWeapon(weaponId)) {
+        this.drawShot(before.protagonist.position, target.position);
+      }
+      if (!hit) {
+        this.drawMissFloater(target.position);
+      } else if (targetSprite) {
+        // Spec 0010: a stunned-and-hit alien must restore to grey, not red.
+        this.flashSprite(targetSprite, this.enemyFillColor(target));
+      }
     }
-    this.applyAction(result);
+    if (killed) this.emptyEnemyHpBar(targetId);
+    this.refreshMarks();
+    this.refreshHpBars();
+    this.refreshHUD();
+    this.refreshPanel();
+    return FLASH_MS;
+  }
+
+  private showEnemyAttack({
+    attackerId,
+    weaponId,
+    hit,
+    state,
+  }: Extract<Consequence, { kind: "attack" }>): number {
+    const { position } = state.protagonist;
+    // Spec 0014: a miss floats a MISS label instead of the hit flash, so that
+    // the absence of damage reads as intentional rather than as a bug.
+    if (hit) this.flashSprite(this.protagonistSprite, COLOR.protagonist);
+    else this.drawMissFloater(position);
+    // Spec 0012: the shot line makes it clear which enemy fired.
+    const attacker = state.enemies.find((e) => e.id === attackerId);
+    if (attacker && isRangedWeapon(weaponId)) {
+      this.drawShot(attacker.position, position);
+    }
+    this.refreshHpBars();
+    this.refreshHUD();
+    this.refreshPanel();
+    return FLASH_MS;
   }
 
   /**
@@ -829,7 +857,7 @@ export class RunScene extends Phaser.Scene {
    * the hint window override it (the user's most recent action wins).
    */
   private showTransientPanelHint(text: string): void {
-    this.clearPanelMessages();
+    this.clearTransientPanelHint();
     this.transientPanelHint = text;
     this.transientPanelHintTimer = this.time.delayedCall(
       TRANSIENT_HINT_MS,
@@ -841,195 +869,13 @@ export class RunScene extends Phaser.Scene {
     this.refreshPanel();
   }
 
-  // ----- Player move -----
-
-  private commitStagedMove(): void {
-    if (this.staged?.kind !== "move") return;
-    if (this.state.activeTurn !== "player") return;
-    if (this.isAnimating) return;
-    const target = this.staged.pos;
-    const result = commitMove(this.state, target);
-    if (!result.ok) return;
-    this.select({ kind: "protagonist" });
-    this.startPlayerMoveAnimation(result.path, result.state);
-  }
-
-  private startPlayerMoveAnimation(
-    path: TilePos[],
-    finalState: RunState,
-  ): void {
-    if (path.length < 2) {
-      this.state = finalState;
-      this.afterPlayerMove();
-      return;
-    }
-    this.isAnimating = true;
-    this.targetingLayer.removeAll(true);
-    this.refreshMarks();
-    this.refreshPanel();
-    this.advancePlayerStep(path, finalState, 1);
-  }
-
-  private advancePlayerStep(
-    path: TilePos[],
-    finalState: RunState,
-    index: number,
-  ): void {
-    if (index >= path.length) {
-      this.state = finalState;
-      this.isAnimating = false;
-      this.afterPlayerMove();
-      return;
-    }
-    const totalCost = path.length - 1;
-    this.state = {
-      ...finalState,
-      protagonist: {
-        ...finalState.protagonist,
-        position: path[index],
-        currentAP: finalState.protagonist.currentAP + (totalCost - index),
-      },
-    };
-    const px = tileToPixel(path[index], this.gridCfg);
-    this.protagonistSprite.setPosition(
-      px.x + TILE_SIZE / 2,
-      px.y + TILE_SIZE / 2,
-    );
-    this.refreshHUD();
-    this.refreshHpBars();
-    this.refreshPanel();
-    this.time.delayedCall(MOVE_STEP_DELAY_MS, () =>
-      this.advancePlayerStep(path, finalState, index + 1),
-    );
-  }
-
-  private afterPlayerMove(): void {
-    // Spec 0010: pick up any item at the protagonist's destination tile
-    // before refreshing or running the exit check, so a single move can
-    // collect an item *and* end the run on a connector tile if those
-    // happen to coincide.
-    const pickup = pickupItemAt(this.state, this.state.protagonist.position);
-    this.state = pickup.state;
-
-    const px = tileToPixel(this.state.protagonist.position, this.gridCfg);
-    this.protagonistSprite.setPosition(
-      px.x + TILE_SIZE / 2,
-      px.y + TILE_SIZE / 2,
-    );
-    this.refreshAll();
-    // Spec 0011: stepping onto a Day-1 exit fires the day chain — the
-    // scene restarts with the post-`transitionToDay2` state. On Day 2
-    // there are no exit tiles (per GDD §9.3), so this branch is dead
-    // code there; the runEnd check below covers Day-2 win/loss.
-    const { col, row } = this.state.protagonist.position;
-    const tile = this.state.map.tiles[row]?.[col];
-    if (
-      tile &&
-      tile.kind === "exit" &&
-      this.state.currentDay === 1 &&
-      this.state.runEnd === null
-    ) {
-      this.handleExitWalkOnto(tile);
-      return;
-    }
-    // Spec 0011: any state mutation that could change a win/loss bit
-    // funnels through `checkAndApplyRunEnd` so the run-end overlay shows
-    // within one frame of the trigger.
-    this.checkAndApplyRunEnd();
-  }
-
-  // ----- Day chain (spec 0011) -----
+  // ----- Attack effects -----
 
   /**
-   * Walked onto a Day-1 exit. Compute the post-transition state and
-   * restart the scene with it as the init payload — Phaser tears down
-   * every world game object on restart, so the next `create` boots a
-   * fresh Day-2 scene with no leftover sprites or layers.
+   * Line from the attacker's tile to the target's, fading over `FLASH_MS`.
+   * Drawn in world coordinates so it scrolls with the camera (ADR-0011).
    */
-  private handleExitWalkOnto(tile: ExitTile): void {
-    const nextState = transitionToDay2(this.state, tile.exitType);
-    this.scene.restart({ initialState: nextState });
-  }
-
-  /**
-   * Idempotent helper around `checkRunEnd`: if the win/loss check fires
-   * on the latest state, surface the run-end overlay. Safe to call from
-   * any post-mutation point in the scene.
-   */
-  private checkAndApplyRunEnd(): void {
-    const next = checkRunEnd(this.state);
-    if (next.runEnd === null || this.state.runEnd !== null) {
-      this.state = next;
-      return;
-    }
-    this.state = next;
-    this.runEndOverlay.show(runEndText(next));
-    this.refreshAll();
-  }
-
-  // ----- Player attack -----
-
-  private commitStagedAttack(): void {
-    if (this.staged?.kind !== "attack") return;
-    if (this.state.activeTurn !== "player") return;
-    if (this.isAnimating) return;
-    const targetId = this.staged.targetId;
-    const targetBefore = this.state.enemies.find((e) => e.id === targetId);
-    const weaponId = this.state.protagonist.weaponInHand;
-    const result = commitAttack(this.state, {
-      attackerSide: "player",
-      weaponId,
-      targetId,
-    });
-    if (!result.ok || !targetBefore) return;
-    this.state = result.state;
-    this.isAnimating = true;
-    // A surviving target stays selected with nothing staged.
-    this.select(
-      result.killed ? { kind: "protagonist" } : { kind: "enemy", id: targetId },
-    );
-    // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
-    if ((getWeapon(weaponId)?.range ?? 1) > 1) {
-      this.drawShotAnimationFrom(
-        this.state.protagonist.position,
-        targetBefore.position,
-      );
-    }
-    const targetSprite = this.enemySprites.get(targetId);
-    if (!result.hit) {
-      this.drawMissFloater(targetBefore.position);
-    } else if (targetSprite) {
-      // Spec 0010: a stunned-and-hit alien must restore to grey, not red.
-      this.flashSprite(targetSprite, this.enemyFillColor(targetBefore));
-    }
-    this.finishPlayerAttack(targetId, result.killed);
-  }
-
-  /**
-   * End of a player attack. Enemy sprites are refreshed only once the
-   * flash ends: doing it earlier would reset the flash and
-   * despawn a killed enemy before the hit is seen.
-   */
-  private finishPlayerAttack(targetId: string, killed: boolean): void {
-    if (killed) this.emptyEnemyHpBar(targetId);
-    this.refreshMarks();
-    this.refreshHpBars();
-    this.refreshHUD();
-    this.time.delayedCall(FLASH_MS, () => {
-      this.isAnimating = false;
-      this.refreshAll();
-      // Spec 0011: lobby commander death = win. The check is idempotent
-      // so it's safe even if the killed enemy wasn't the commander.
-      this.checkAndApplyRunEnd();
-    });
-  }
-
-  /**
-   * Spec 0015 — like `drawShotAnimation` (spec 0012) but the source
-   * tile is explicit. Used when the player fires the pistol so the
-   * line goes protagonist → target instead of attacker → protagonist.
-   */
-  private drawShotAnimationFrom(from: TilePos, to: TilePos): void {
+  private drawShot(from: TilePos, to: TilePos): void {
     const a = tileToPixel(from, this.gridCfg);
     const b = tileToPixel(to, this.gridCfg);
     const ax = a.x + TILE_SIZE / 2;
@@ -1055,87 +901,6 @@ export class RunScene extends Phaser.Scene {
       // Defensive: sprite may have been destroyed if the unit died.
       if (sprite.active) sprite.setFillStyle(baseColor);
     });
-  }
-
-  // ----- Turn cycle -----
-
-  private endTurnAction(): void {
-    if (this.isInputLocked) return;
-    if (this.state.activeTurn !== "player") return;
-    this.state = advanceTurn(this.state);
-    this.select({ kind: "protagonist" });
-    this.refreshMarks();
-    this.refreshTargeting();
-    this.refreshHUD();
-    this.startEnemyTurnLoop();
-  }
-
-  private startEnemyTurnLoop(): void {
-    this.runEnemiesSequentially(0);
-  }
-
-  private runEnemiesSequentially(enemyIndex: number): void {
-    if (this.state.protagonist.currentHP <= 0) {
-      this.checkAndApplyRunEnd();
-      return;
-    }
-    if (enemyIndex >= this.state.enemies.length) {
-      this.finishEnemyTurn();
-      return;
-    }
-    this.tryEnemyAct(this.state.enemies[enemyIndex].id, enemyIndex);
-  }
-
-  private tryEnemyAct(enemyId: string, enemyIndex: number): void {
-    const result = enemyAct(this.state, enemyId);
-    if (result.kind === "idle") {
-      this.runEnemiesSequentially(enemyIndex + 1);
-      return;
-    }
-    this.state = result.state;
-    if (result.kind === "stunned") {
-      this.refreshEnemySprites();
-      if (this.selection.kind === "enemy" && this.selection.id === enemyId) {
-        this.refreshPanel();
-      }
-      this.runEnemiesSequentially(enemyIndex + 1);
-      return;
-    }
-    if (result.kind === "moved") {
-      this.refreshLosCones();
-      this.refreshEnemySprites();
-      this.refreshHpBars();
-      this.refreshPanel();
-      this.time.delayedCall(MOVE_STEP_DELAY_MS, () =>
-        this.tryEnemyAct(enemyId, enemyIndex),
-      );
-    } else {
-      // attacked
-      const attacker = this.state.enemies.find((e) => e.id === enemyId);
-      // Spec 0014: skip the protagonist hit-flash on a miss, and float
-      // a MISS label up from the protagonist's tile so the absence of
-      // damage reads as intentional rather than as a bug.
-      if (result.hit) {
-        this.flashSprite(this.protagonistSprite, COLOR.protagonist);
-      } else {
-        this.drawMissFloater(this.state.protagonist.position);
-      }
-      // Spec 0012: ranged attackers draw a brief shot-line from
-      // shooter to player so it's clear which enemy fired.
-      if (attacker && attacker.kind === "ranged") {
-        this.drawShotAnimation(attacker.position);
-      }
-      this.refreshHpBars();
-      this.refreshHUD();
-      if (this.selection.kind === "protagonist") this.refreshPanel();
-      this.time.delayedCall(FLASH_MS, () => {
-        if (this.state.protagonist.currentHP <= 0) {
-          this.checkAndApplyRunEnd();
-          return;
-        }
-        this.tryEnemyAct(enemyId, enemyIndex);
-      });
-    }
   }
 
   /**
@@ -1165,45 +930,6 @@ export class RunScene extends Phaser.Scene {
       duration: FLASH_MS,
       onComplete: () => text.destroy(),
     });
-  }
-
-  /**
-   * Spec 0012: world-space line from `from` (a tile) to the
-   * protagonist's tile center, fading alpha 1 → 0 over `FLASH_MS`,
-   * then destroyed. Drawn in world coordinates so it scrolls with
-   * the camera per ADR-0011.
-   */
-  private drawShotAnimation(from: TilePos): void {
-    const a = tileToPixel(from, this.gridCfg);
-    const b = tileToPixel(this.state.protagonist.position, this.gridCfg);
-    const ax = a.x + TILE_SIZE / 2;
-    const ay = a.y + TILE_SIZE / 2;
-    const bx = b.x + TILE_SIZE / 2;
-    const by = b.y + TILE_SIZE / 2;
-    const line = this.add.line(0, 0, ax, ay, bx, by, COLOR.enemyMelee);
-    line.setOrigin(0, 0).setLineWidth(2);
-    this.tweens.add({
-      targets: line,
-      alpha: { from: 1, to: 0 },
-      duration: FLASH_MS,
-      onComplete: () => line.destroy(),
-    });
-  }
-
-  private finishEnemyTurn(): void {
-    if (this.state.protagonist.currentHP <= 0) {
-      this.checkAndApplyRunEnd();
-      return;
-    }
-    this.state = advanceTurn(this.state);
-    this.select({ kind: "protagonist" });
-    this.refreshAll();
-    // Spec 0011: rooftop "survive N turns" win check fires at the start
-    // of a fresh player turn; that's right here. Lobby win is checked
-    // after attacks (where the commander could die), not here, so this
-    // covers only the rooftop case but the helper is idempotent so it's
-    // safe to always call.
-    this.checkAndApplyRunEnd();
   }
 
   // ----- Orientation -----

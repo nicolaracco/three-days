@@ -9,17 +9,26 @@
 
 import balance from "../data/balance.json";
 import {
+  type AttackRefusal,
   type AttackResult,
   attackApCost,
   attackResult,
 } from "../systems/combat";
+import type { Action } from "../systems/consequences";
 import type { HitChance } from "../systems/cover";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
 import type { ItemKind } from "../world/item";
 import type { ExitType } from "../world/map";
 import {
+  type ActionCheck,
+  type FlashbangRefusal,
+  type MedkitRefusal,
+  type ReloadRefusal,
   type RunState,
+  checkFlashbang,
+  checkMedkit,
+  checkReload,
   enemiesInFlashbangReach,
   moveCost,
 } from "../systems/run-state";
@@ -41,14 +50,10 @@ export type Selection =
 export const ACTION_IDS = ["reload", "medkit", "flashbang"] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 
-/** An attack is always made with the weapon in hand. */
-export type StagedAction =
-  | { kind: "move"; pos: TilePos }
-  | { kind: "attack"; targetId: string }
-  | { kind: ActionId };
+export type StagedAction = Action;
 
 /** What the player has chosen so far. None of it is part of the run. */
-export interface PlayerView {
+export interface PlayerChoice {
   selection: Selection;
   staged: StagedAction | null;
   /** The unavailable action the player just tapped, to explain it. */
@@ -102,13 +107,29 @@ const PIPS: Record<HitChance, number> = {
 };
 
 /** Why the weapon in hand cannot hit an enemy. Other refusals never show. */
-const ATTACK_REFUSAL: Partial<
-  Record<Extract<AttackResult, { ok: false }>["reason"], string>
-> = {
+const ATTACK_REFUSAL: Partial<Record<AttackRefusal, string>> = {
   "insufficient-ap": "not enough AP",
   "no-ammo": "no rounds",
   "out-of-range": "not adjacent",
   "no-line-of-sight": "no line of sight",
+};
+
+const RELOAD_REFUSAL: Record<ReloadRefusal, string> = {
+  "no-magazines": "No magazines",
+  "already-full": "Pistol is full",
+  "insufficient-ap": "Not enough AP",
+};
+
+const MEDKIT_REFUSAL: Record<MedkitRefusal, string> = {
+  "trait-blocked": "Vigilant cannot heal",
+  "no-item": "No medkits",
+  "at-full-hp": "HP is full",
+  "insufficient-ap": "Not enough AP",
+};
+
+const FLASHBANG_REFUSAL: Record<FlashbangRefusal, string> = {
+  "no-item": "No flashbangs",
+  "insufficient-ap": "Not enough AP",
 };
 
 const ITEM_NAME: Record<ItemKind, string> = {
@@ -123,7 +144,7 @@ const EXIT_NAME: Record<ExitType, string> = {
 
 export function playerOptions(
   state: RunState,
-  view: PlayerView,
+  view: PlayerChoice,
 ): PlayerOptions {
   const actions = actionOptions(state, view.staged);
   return {
@@ -192,47 +213,30 @@ function actionOptions(
       id: "reload",
       cost: balance.RELOAD_AP_COST,
       count: pistolMagazines,
-      blocked: reloadBlocked(state),
+      blocked: refusalText(checkReload(state), RELOAD_REFUSAL),
     },
     {
       id: "medkit",
       cost: balance.USE_ITEM_AP_COST,
       count: inventory.medkit,
-      blocked: medkitBlocked(state),
+      blocked: refusalText(checkMedkit(state), MEDKIT_REFUSAL),
     },
     {
       id: "flashbang",
       cost: balance.USE_ITEM_AP_COST,
       count: inventory.flashbang,
-      blocked: flashbangBlocked(state),
+      blocked: refusalText(checkFlashbang(state), FLASHBANG_REFUSAL),
     },
   ];
   return options.map((o) => ({ ...o, staged: staged?.kind === o.id }));
 }
 
-// The order of the checks is the order in which the player learns them.
-
-function reloadBlocked({ protagonist: p }: RunState): string | null {
-  if (p.pistolMagazines <= 0) return "No magazines";
-  // Reloading early would waste the rounds left, so it is not offered.
-  if (p.pistolAmmo > 0) return "Pistol still has rounds";
-  return apBlocked(p.currentAP, balance.RELOAD_AP_COST);
-}
-
-function medkitBlocked({ protagonist: p, traits }: RunState): string | null {
-  if (traits.includes("vigilant")) return "Vigilant cannot heal";
-  if (p.inventory.medkit <= 0) return "No medkits";
-  if (p.currentHP >= p.maxHP) return "HP is full";
-  return apBlocked(p.currentAP, balance.USE_ITEM_AP_COST);
-}
-
-function flashbangBlocked({ protagonist: p }: RunState): string | null {
-  if (p.inventory.flashbang <= 0) return "No flashbangs";
-  return apBlocked(p.currentAP, balance.USE_ITEM_AP_COST);
-}
-
-function apBlocked(currentAP: number, cost: number): string | null {
-  return currentAP < cost ? "Not enough AP" : null;
+/** The words for the reason the rules give, or null when they allow it. */
+function refusalText<Reason extends string>(
+  check: ActionCheck<Reason>,
+  words: Record<Reason, string>,
+): string | null {
+  return check.ok ? null : words[check.reason];
 }
 
 // ----- Objective -----
@@ -257,7 +261,7 @@ function objective(state: RunState): string {
 
 function detailLine(
   state: RunState,
-  view: PlayerView,
+  view: PlayerChoice,
   actions: ActionOption[],
 ): string {
   const refusal = actions.find((a) => a.id === view.refusedAction)?.blocked;
@@ -274,7 +278,7 @@ function stagedEffect(
 ): string | null {
   switch (staged?.kind) {
     case "reload":
-      return "Reload · uses 1 magazine";
+      return reloadEffect(state.protagonist.pistolAmmo);
     case "medkit": {
       const { currentHP, maxHP } = state.protagonist;
       const healed = Math.min(balance.ITEM_MEDKIT_HEAL, maxHP - currentHP);
@@ -285,6 +289,12 @@ function stagedEffect(
     default:
       return null;
   }
+}
+
+function reloadEffect(roundsLost: number): string {
+  const effect = "Reload · uses 1 magazine";
+  if (roundsLost === 0) return effect;
+  return `${effect}, loses ${roundsLost} ${roundsLost === 1 ? "round" : "rounds"}`;
 }
 
 function selectionDetail(state: RunState, selection: Selection): string {

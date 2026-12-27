@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { type Weapon, getWeapon, loadWeapons } from "./weapon";
+import { type Weapon, getWeapon, isRangedWeapon, loadWeapons } from "./weapon";
 
 describe("loadWeapons", () => {
   const weapons = loadWeapons();
@@ -51,4 +51,13 @@ describe("Weapon shape", () => {
     };
     expect(w.id).toBe("test");
   });
+});
+
+test.each([
+  ["improvised-melee", false],
+  ["pistol", true],
+  ["alien-pistol", true],
+  ["no-such-weapon", false],
+])("isRangedWeapon: %s is %p", (id, expected) => {
+  expect(isRangedWeapon(id)).toBe(expected);
 });

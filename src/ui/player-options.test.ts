@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { attackResult } from "../systems/combat";
+import { carryOut } from "../systems/consequences";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
 import {
@@ -11,7 +12,7 @@ import {
 import { openTilePairs } from "../world/open-tile-pairs";
 import {
   type ActionId,
-  type PlayerView,
+  type PlayerChoice,
   type StagedAction,
   playerOptions,
 } from "./player-options";
@@ -19,10 +20,7 @@ import {
   type RunState,
   advanceTurn,
   createRunStateFromMap,
-  reloadPistol,
   transitionToDay2,
-  useFlashbang,
-  useMedkit,
 } from "../systems/run-state";
 import { type TraitId, loadTraits } from "../world/trait";
 
@@ -30,7 +28,7 @@ import { type TraitId, loadTraits } from "../world/trait";
 const ABOVE: TilePos = { col: 5, row: 6 };
 const FAR: TilePos = { col: 5, row: 2 };
 
-const VIEW: PlayerView = {
+const VIEW: PlayerChoice = {
   selection: { kind: "protagonist" },
   staged: null,
   refusedAction: null,
@@ -294,14 +292,13 @@ describe("actions", () => {
     expect(actions.map((a) => a.blocked)).toEqual([null, null, null]);
   });
 
-  test("reload: no magazines, then rounds left, then AP", () => {
+  test("reload: no magazines, then a full pistol, then AP", () => {
     const blocked = (protagonist: Partial<RunState["protagonist"]>) =>
       action(run({ protagonist }), "reload").blocked;
     expect(blocked({ pistolMagazines: 0, currentAP: 0 })).toBe("No magazines");
-    expect(blocked({ pistolAmmo: 1, currentAP: 0 })).toBe(
-      "Pistol still has rounds",
-    );
-    expect(blocked({ pistolAmmo: 0, currentAP: 1 })).toBe("Not enough AP");
+    expect(blocked({ pistolAmmo: 6, currentAP: 0 })).toBe("Pistol is full");
+    expect(blocked({ pistolAmmo: 5, currentAP: 1 })).toBe("Not enough AP");
+    expect(blocked({ pistolAmmo: 5, currentAP: 2 })).toBeNull();
     expect(blocked({ pistolAmmo: 0, currentAP: 2 })).toBeNull();
   });
 
@@ -327,37 +324,51 @@ describe("actions", () => {
     expect(blocked(one)).toBeNull();
   });
 
-  test("an item is offered exactly when the rules let it be used", () => {
+  test("an action is available exactly when carrying it out succeeds", () => {
+    const seen = new Set<string>();
     for (const traits of [[], ["vigilant"]] satisfies TraitId[][]) {
       for (const count of [0, 1]) {
         for (const currentHP of [3, 6]) {
-          for (const currentAP of [0, 1]) {
-            const inventory = { medkit: count, flashbang: count };
-            const state = run({
-              traits,
-              protagonist: { currentHP, currentAP, inventory },
-            });
-            expect(action(state, "medkit").blocked === null).toBe(
-              useMedkit(state).ok,
-            );
-            expect(action(state, "flashbang").blocked === null).toBe(
-              useFlashbang(state).ok,
-            );
+          for (const currentAP of [0, 1, 2]) {
+            for (const pistolAmmo of [0, 1, 5, 6]) {
+              const state = run({
+                traits,
+                protagonist: {
+                  currentHP,
+                  currentAP,
+                  pistolAmmo,
+                  pistolMagazines: count,
+                  inventory: { medkit: count, flashbang: count },
+                },
+              });
+              for (const { id, blocked } of playerOptions(state, VIEW)
+                .actions) {
+                const { ok } = carryOut(state, { kind: id });
+                expect(blocked === null).toBe(ok);
+                seen.add(`${id} ${ok}`);
+              }
+            }
           }
         }
       }
     }
+    // Both outcomes came up for all three, so the comparison means something.
+    expect(seen.size).toBe(6);
   });
 
-  test("a reload is offered exactly when an empty pistol can be reloaded", () => {
-    for (const pistolMagazines of [0, 1]) {
-      for (const currentAP of [1, 2]) {
-        const state = run({
-          protagonist: { pistolAmmo: 0, pistolMagazines, currentAP },
-        });
-        expect(action(state, "reload").blocked === null).toBe(
-          reloadPistol(state).ok,
-        );
+  test("the enemy turn and the run end do not change what is shown", () => {
+    const states = [
+      run({ protagonist: { ...hurt, pistolAmmo: 4 } }),
+      run({ protagonist: { pistolMagazines: 0 } }),
+    ];
+    for (const state of states) {
+      const shown = playerOptions(state, VIEW).actions;
+      const others: RunState[] = [
+        { ...state, activeTurn: "enemy" },
+        { ...state, runEnd: { kind: "lost", reason: "killed" } },
+      ];
+      for (const other of others) {
+        expect(playerOptions(other, VIEW).actions).toEqual(shown);
       }
     }
   });
@@ -391,7 +402,7 @@ describe("confirm", () => {
 });
 
 describe("objective", () => {
-  const objective = (state: RunState, view: Partial<PlayerView> = {}) =>
+  const objective = (state: RunState, view: Partial<PlayerChoice> = {}) =>
     playerOptions(state, { ...VIEW, ...view }).objective;
   const lobby = () => transitionToDay2(run(), "stairwell");
   const rooftop = (turn: number): RunState => ({
@@ -412,7 +423,7 @@ describe("objective", () => {
   });
 
   test("nothing the player selects, stages or taps changes it", () => {
-    const views: Partial<PlayerView>[] = [
+    const views: Partial<PlayerChoice>[] = [
       { selection: { kind: "enemy", id: "a" } },
       { selection: { kind: "tile", pos: ABOVE } },
       { staged: { kind: "move", pos: ABOVE } },
@@ -454,12 +465,12 @@ describe("objective", () => {
 });
 
 describe("detail line", () => {
-  const detail = (state: RunState, view: Partial<PlayerView> = {}) =>
+  const detail = (state: RunState, view: Partial<PlayerChoice> = {}) =>
     playerOptions(state, { ...VIEW, ...view }).detail;
-  const onTile = (pos: TilePos): Partial<PlayerView> => ({
+  const onTile = (pos: TilePos): Partial<PlayerChoice> => ({
     selection: { kind: "tile", pos },
   });
-  const onEnemy = (id: string): Partial<PlayerView> => ({
+  const onEnemy = (id: string): Partial<PlayerChoice> => ({
     selection: { kind: "enemy", id },
   });
   const exit = (
@@ -528,7 +539,17 @@ describe("detail line", () => {
     expect(reason({})).toBe("Commander · no line of sight · HP 6/6");
   });
 
-  test("a staged reload or item says what it will do", () => {
+  test("a staged reload says how many rounds will be lost, if any", () => {
+    const line = (pistolAmmo: number) =>
+      detail(run({ protagonist: { pistolAmmo } }), {
+        staged: { kind: "reload" },
+      });
+    expect(line(4)).toBe("Reload · uses 1 magazine, loses 4 rounds");
+    expect(line(1)).toBe("Reload · uses 1 magazine, loses 1 round");
+    expect(line(0)).toBe("Reload · uses 1 magazine");
+  });
+
+  test("a staged item says what it will do", () => {
     const state = run({
       enemies: [
         alien("a", ABOVE),
@@ -537,9 +558,6 @@ describe("detail line", () => {
       ],
       protagonist: { currentHP: 3, inventory: { medkit: 1, flashbang: 1 } },
     });
-    expect(detail(state, { staged: { kind: "reload" } })).toBe(
-      "Reload · uses 1 magazine",
-    );
     expect(detail(state, { staged: { kind: "medkit" } })).toBe(
       "Medkit · heals 2 HP",
     );
@@ -696,6 +714,11 @@ describe("detail line", () => {
       for (const state of blockedStates) {
         lines.push(detail(state, { refusedAction: id }));
       }
+    }
+
+    for (const pistolAmmo of [0, 1, 2, 3, 4, 5]) {
+      const state = run({ protagonist: { pistolAmmo } });
+      lines.push(detail(state, { staged: { kind: "reload" } }));
     }
 
     expect(lines.filter((line) => line.length > 41)).toEqual([]);
