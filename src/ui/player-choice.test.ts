@@ -6,7 +6,7 @@ import {
   createRunStateFromMap,
 } from "../systems/run-state";
 import type { Enemy } from "../world/enemy";
-import type { TilePos } from "../world/grid";
+import { type TilePos, isSameTile } from "../world/grid";
 import { allTiles, loadDay1Map } from "../world/map";
 import { mapFromDrawing } from "../world/map-drawing";
 import type { CarriedWeaponId } from "../world/weapon";
@@ -312,9 +312,7 @@ describe("a tap on the map stages an action exactly when it can be carried out",
   ] as const)("%j", (protagonist) => {
     const state = crowded(protagonist);
     for (const { pos } of allTiles(state.map)) {
-      const enemy = state.enemies.find(
-        (e) => e.position.col === pos.col && e.position.row === pos.row,
-      );
+      const enemy = state.enemies.find((e) => isSameTile(e.position, pos));
       const { ok } = carryOut(
         state,
         enemy ? { kind: "attack", targetId: enemy.id } : { kind: "move", pos },
