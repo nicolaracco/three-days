@@ -1,6 +1,6 @@
 # 04: The Vigilant overlay is worked out in the rules
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** 01
 
 **What to build:** a tested rule decides which tiles the Vigilant overlay covers, and the scene only draws them. The overlay looks as it does today.

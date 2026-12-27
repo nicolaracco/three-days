@@ -1,6 +1,6 @@
 # 02: Moves go around a closed trait gate
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** 01
 
 **What to build:** without Athletic, a move goes around the closed fire escape when there is a way and enough AP. The tiles marked as reachable, their costs and the moves accepted come from one search.
