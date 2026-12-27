@@ -962,6 +962,75 @@ describe("reloadPistol (spec 0015)", () => {
     if (result.ok) throw new Error("unreachable");
     expect(result.reason).toBe("already-full");
   });
+
+  test("with rounds left it costs the same, and those rounds are lost (spec 0021)", () => {
+    const base = emptyChamber();
+    const state = {
+      ...base,
+      protagonist: {
+        ...base.protagonist,
+        pistolAmmo: 4,
+        pistolMagazines: 2,
+        currentAP: 3,
+      },
+    };
+    const result = reloadPistol(state);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state).toEqual({
+      ...state,
+      protagonist: {
+        ...state.protagonist,
+        pistolAmmo: 6,
+        pistolMagazines: 1,
+        currentAP: 1,
+      },
+    });
+  });
+});
+
+describe("the first reason an action is refused (spec 0021)", () => {
+  const refusal = (
+    act: typeof reloadPistol | typeof useMedkit | typeof useFlashbang,
+    protagonist: Partial<RunState["protagonist"]>,
+    traits: RunState["traits"] = [],
+  ) => {
+    const state = fixtureState();
+    const result = act({
+      ...state,
+      traits,
+      protagonist: { ...state.protagonist, ...protagonist },
+    });
+    return result.ok ? null : result.reason;
+  };
+
+  test("reload: no magazines, then a full pistol, then AP", () => {
+    const full = { pistolAmmo: 6, currentAP: 0 };
+    expect(refusal(reloadPistol, { ...full, pistolMagazines: 0 })).toBe(
+      "no-magazines",
+    );
+    expect(refusal(reloadPistol, full)).toBe("already-full");
+    expect(refusal(reloadPistol, { ...full, pistolAmmo: 5 })).toBe(
+      "insufficient-ap",
+    );
+  });
+
+  test("medkit: Vigilant, then none carried, then full HP, then AP", () => {
+    const one = { inventory: { medkit: 1, flashbang: 0 }, currentAP: 0 };
+    const none = { inventory: { medkit: 0, flashbang: 0 }, currentAP: 0 };
+    expect(refusal(useMedkit, none, ["vigilant"])).toBe("trait-blocked");
+    expect(refusal(useMedkit, none)).toBe("no-item");
+    expect(refusal(useMedkit, one)).toBe("at-full-hp");
+    expect(refusal(useMedkit, { ...one, currentHP: 1 })).toBe(
+      "insufficient-ap",
+    );
+  });
+
+  test("flashbang: none carried, then AP", () => {
+    const none = { inventory: { medkit: 0, flashbang: 0 }, currentAP: 0 };
+    const one = { inventory: { medkit: 0, flashbang: 1 }, currentAP: 0 };
+    expect(refusal(useFlashbang, none)).toBe("no-item");
+    expect(refusal(useFlashbang, one)).toBe("insufficient-ap");
+  });
 });
 
 describe("actions after the run has ended (spec 0011)", () => {

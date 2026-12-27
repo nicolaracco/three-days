@@ -214,3 +214,4 @@ A user opens the preview URL on iPhone Safari portrait, picks Marksman + Resourc
 - Ring width: 2 px, not 1 px.
 - Text: the HUD and the hit-chance label are 14 px since 2026-12-25: [ticket 07](../../.scratch/as-built-audit/issues/07-touch-targets-too-small.md).
 - Hit chance and weapon choice: superseded on 2026-12-25 by [spec 0019](0019-weapon-in-hand-and-action-area.md). The map marks enemies for the weapon in hand, melee included, with four pips instead of a word, and the player switches weapon on the panel.
+- Reload: since 2026-12-27 it is offered whenever the pistol is not full, not only when it is empty. Rounds still in the pistol are lost: [spec 0021](0021-rules-out-of-the-scene.md).
