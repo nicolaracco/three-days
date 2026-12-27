@@ -1,6 +1,6 @@
 # 04: Actions return their consequences
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** 02 and 03
 
 **What to build:** the rules carry out a move, an attack, a reload or an item to the end and return what happened, in order. The scene plays it back and looks as it does today.
