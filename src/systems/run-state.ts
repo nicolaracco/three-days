@@ -143,46 +143,82 @@ export function createRunStateFromMap(opts: {
   rngState?: number;
 }): RunState {
   const traits = opts.traits ?? [];
-  const inventory = startingInventoryForTraits(traits);
-  // Spec 0013: baseline starting medkits = 1 per GDD §6.2 (Hypochondriac
-  // says "instead of 1"); resourceful adds an extra medkit at the start
-  // tile rather than to inventory.
-  const itemsOnMap = (opts.itemsOnMap ?? opts.map.itemsOnMap.slice()).slice();
-  if (traits.includes("resourceful")) {
-    itemsOnMap.push({ kind: "medkit", position: opts.map.start });
-  }
-  // Athletic — +1 AP on the first turn of each map.
-  const startingAP = traits.includes("athletic")
-    ? balance.MAX_AP + 1
-    : balance.MAX_AP;
   return {
-    protagonist: {
-      position: opts.map.start,
-      currentAP: startingAP,
-      maxAP: balance.MAX_AP,
-      currentHP: balance.PROTAGONIST_HP,
-      maxHP: balance.PROTAGONIST_HP,
-      weaponInHand: "pistol",
-      inventory,
-      hypochondriacPenaltyPending: false,
-      hypochondriacTriggeredThisMap: false,
-      hypochondriacPenaltyThisTurn: false,
-      // Spec 0015: pistol starting state. Default 1 magazine; Resourceful
-      // adds a second per GDD §6.2.
-      pistolAmmo: balance.PISTOL_MAG_SIZE,
-      pistolMagazines: traits.includes("resourceful") ? 2 : 1,
-    },
-    enemies: opts.enemies ?? loadDay1Enemies(),
-    itemsOnMap,
-    activeTurn: "player",
-    map: opts.map,
+    ...enterMap(
+      {
+        currentHP: balance.PROTAGONIST_HP,
+        maxHP: balance.PROTAGONIST_HP,
+        maxAP: balance.MAX_AP,
+        weaponInHand: "pistol",
+        inventory: startingInventoryForTraits(traits),
+        // Spec 0015: pistol starting state. Default 1 magazine; Resourceful
+        // adds a second per GDD §6.2.
+        pistolAmmo: balance.PISTOL_MAG_SIZE,
+        pistolMagazines: traits.includes("resourceful") ? 2 : 1,
+      },
+      traits,
+      {
+        map: opts.map,
+        enemies: opts.enemies ?? loadDay1Enemies(),
+        itemsOnMap: opts.itemsOnMap,
+      },
+    ),
     seed: opts.seed,
-    turn: 1,
     currentDay: 1,
     day2MapKey: null,
     runEnd: null,
     traits,
     rngState: opts.rngState ?? opts.seed >>> 0,
+  };
+}
+
+/** What the protagonist brings onto a map: set at run start, kept on Day 2. */
+type CarriedProtagonist = Omit<
+  RunState["protagonist"],
+  | "position"
+  | "currentAP"
+  | "hypochondriacPenaltyPending"
+  | "hypochondriacTriggeredThisMap"
+  | "hypochondriacPenaltyThisTurn"
+>;
+
+/**
+ * Spec 0021 — put the protagonist on a map, on either day: everything that
+ * starts afresh there, including the trait effects that apply on each map.
+ * `itemsOnMap` replaces the items authored on the map.
+ */
+function enterMap(
+  carried: CarriedProtagonist,
+  traits: TraitId[],
+  entered: { map: Day1Map; enemies: Enemy[]; itemsOnMap?: Item[] },
+): Pick<
+  RunState,
+  "protagonist" | "enemies" | "itemsOnMap" | "activeTurn" | "map" | "turn"
+> {
+  const { map, enemies } = entered;
+  const itemsOnMap = (entered.itemsOnMap ?? map.itemsOnMap).slice();
+  // Resourceful: an extra medkit on the start tile, not in the inventory.
+  if (traits.includes("resourceful")) {
+    itemsOnMap.push({ kind: "medkit", position: map.start });
+  }
+  return {
+    protagonist: {
+      ...carried,
+      position: map.start,
+      // Athletic: +1 AP on the first turn of each map.
+      currentAP: traits.includes("athletic")
+        ? carried.maxAP + 1
+        : carried.maxAP,
+      // Hypochondriac: the penalty can fire once on each map.
+      hypochondriacPenaltyPending: false,
+      hypochondriacTriggeredThisMap: false,
+      hypochondriacPenaltyThisTurn: false,
+    },
+    enemies,
+    itemsOnMap,
+    activeTurn: "player",
+    map,
+    turn: 1,
   };
 }
 
@@ -482,9 +518,8 @@ export function useFlashbang(state: RunState): UseItemResult {
 // ----- Day chain (spec 0011) -----
 
 /**
- * Transition the run from Day 1 to Day 2. The protagonist's HP and
- * inventory carry forward; the map, enemies, items, and turn counter
- * reset to the Day-2 authored data. Pure: returns a fresh `RunState`.
+ * Transition the run from Day 1 to Day 2. What the protagonist carries is
+ * kept; `enterMap` sets everything else. Pure: returns a fresh `RunState`.
  *
  * Caller guarantees `state.currentDay === 1` and the player has just
  * stepped onto an exit tile of `exitType`. Defensive checks live in
@@ -496,38 +531,12 @@ export function transitionToDay2(
 ): RunState {
   const key: Day2MapKey = exitType === "stairwell" ? "lobby" : "rooftop";
   const bundle = loadDay2Map(key);
-  // Spec 0013: trait-derived map-entry effects fire again on Day 2 —
-  // Athletic's +1 AP applies to the first turn of THIS map; Resourceful
-  // adds another medkit at the Day-2 start tile; Hypochondriac flags
-  // reset so the penalty can fire once on this map too.
-  const athletic = state.traits.includes("athletic");
-  const resourceful = state.traits.includes("resourceful");
-  const itemsOnMap = bundle.map.itemsOnMap.slice();
-  if (resourceful) {
-    itemsOnMap.push({ kind: "medkit", position: bundle.map.start });
-  }
   return {
     ...state,
-    map: bundle.map,
-    enemies: bundle.enemies,
-    itemsOnMap,
-    activeTurn: "player",
-    turn: 1,
+    ...enterMap(state.protagonist, state.traits, bundle),
     currentDay: 2,
     day2MapKey: key,
     runEnd: null,
-    protagonist: {
-      ...state.protagonist,
-      position: bundle.map.start,
-      currentAP: athletic
-        ? state.protagonist.maxAP + 1
-        : state.protagonist.maxAP,
-      hypochondriacPenaltyPending: false,
-      hypochondriacTriggeredThisMap: false,
-      hypochondriacPenaltyThisTurn: false,
-      // currentHP, inventory and the weapon in hand carry forward — players
-      // keep what they earned and chose.
-    },
   };
 }
 
