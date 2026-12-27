@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-27 — The rules leave the scene
+
+Spec 0021 is built: confirming an action or ending the turn now returns everything that follows, in order, and `RunScene` only plays it back. What a tap selects, stages or confirms is also decided outside the scene, so a test can play a whole run from Day 1 to its end with nothing but taps and End Turn. The one change for the player is that a pistol with rounds left can be reloaded, and the panel says how many will be lost. The surprise was how exactly play could be held still: 2,000 seeds played with the old and the new code gave the same states. It has only been checked in an emulated browser, so the manual checks on desktop and iPhone are still open. **Next:** those checks, then spec 0022, map questions and search.
+
 ## 2026-12-26 — The interface leaves RunScene
 
 Ticket 18 is built: the HUD, inspection panel and overlays are now drawn by files in `ui/`, which are told what to show and report what was tapped. Nothing changes for the player: screenshots of the old and new builds are identical, and so is the result of tapping all over the HUD and panel with the map scrolled. The surprise was a Phaser option that is documented to pin a container's children to the screen and silently does not; only the tap comparison caught it, because the buttons still looked right. The maintainer checked it on desktop and iPhone. **Next:** the first tickets of spec 0021, moving the rules out of the scene.
