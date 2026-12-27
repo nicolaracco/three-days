@@ -1,6 +1,6 @@
 # 03: Enemies and the generator use the same search
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** 02
 
 **What to build:** aliens and the map generator use the search from ticket 02, and the old ones are deleted. Melee aliens step exactly as before. Ranged aliens still take a shortest way to a shot, but may choose a different one when several are equally short.
@@ -14,7 +14,7 @@
 - [x] The generator's check that every walkable tile can be reached uses the search and ignores trait gates. Its tests pass, and the same seeds give the same maps.
 - [x] No other search of the map is left in the code. The comparisons with the old ones are not kept.
 - [x] Typecheck, lint and tests pass.
-- [ ] Manual check on desktop and iPhone Safari portrait: on the Rooftop, ranged aliens move to get a shot and never overlap; a melee alien closes in as before.
+- [x] Manual check on desktop and iPhone Safari portrait: on the Rooftop, ranged aliens move to get a shot and never overlap; a melee alien closes in as before.
 
 ## Comments
 
@@ -32,3 +32,5 @@ On the open Rooftop this shows after a shot: every neighbouring tile has line of
 Checked in desktop Chromium at 1280x800 and 390x844, three enemy turns each, from prepared states with a mouse: on the Rooftop, and on a copy of it with inner walls, the melee aliens closed in and attacked, the ranged aliens without a shot walked to one, no units overlapped, and there were no console errors.
 
 Left: the manual check on desktop and on iPhone Safari portrait.
+
+2026-12-27: the maintainer did the manual check on desktop and iPhone, and found no issue.

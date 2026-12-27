@@ -1,6 +1,6 @@
 # 02: Moves go around a closed trait gate
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** 01
 
 **What to build:** without Athletic, a move goes around the closed fire escape when there is a way and enough AP. The tiles marked as reachable, their costs and the moves accepted come from one search.
@@ -17,7 +17,7 @@
 - [x] The movement module and the helper that lists tiles within a distance are gone. Their tests that still matter use the new search or the new query.
 - [x] Spec 0013 gets a dated note about moves near the gate.
 - [x] Typecheck, lint and tests pass.
-- [ ] Manual check on desktop and iPhone Safari portrait: reachable tiles and costs look right next to walls, enemies and exits; without Athletic the fire escape stages nothing; with Athletic it leads to the Rooftop.
+- [x] Manual check on desktop and iPhone Safari portrait: reachable tiles and costs look right next to walls, enemies and exits; without Athletic the fire escape stages nothing; with Athletic it leads to the Rooftop.
 
 ## Comments
 
@@ -32,3 +32,5 @@ Checked in desktop Chromium at 1280x800 and 390x844, starting runs from prepared
 - With Athletic, the fire escape led to the Rooftop.
 
 Left: the manual check on desktop and on iPhone Safari portrait.
+
+2026-12-27: the maintainer did the manual check on desktop and iPhone, and found no issue.
