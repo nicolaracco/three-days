@@ -1,6 +1,6 @@
 # 01: Reload early, with one check per action
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** [ticket 17](../../as-built-audit/issues/17-one-way-source-folders.md) of the as-built audit
 
 **What to build:** the player can reload whenever the pistol is not full, and is told how many rounds will be lost before confirming. The panel and the rules use the same check for reloads and items, so they can no longer disagree.

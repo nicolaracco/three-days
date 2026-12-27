@@ -1,6 +1,6 @@
 # 02: One way to enter a map
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** [ticket 17](../../as-built-audit/issues/17-one-way-source-folders.md) of the as-built audit
 
 **What to build:** Day 1 and Day 2 put the protagonist on their map through the same function, so a trait effect that applies on each map is written once. Play is unchanged.

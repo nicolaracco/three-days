@@ -1,6 +1,6 @@
 # Spec 0021: Rules out of the scene
 
-**Status:** ready-for-agent
+**Status:** In progress
 **Related ADRs:** ADR-0004, ADR-0008, ADR-0009, ADR-0012, ADR-0013
 **Blocked by:** [ticket 17](../../.scratch/as-built-audit/issues/17-one-way-source-folders.md). Best built after [ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md), which edits the same scene.
 **Origin:** The architecture review of 2026-12-26 and the decisions the maintainer made on it.
