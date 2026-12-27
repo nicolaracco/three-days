@@ -49,14 +49,8 @@ import {
   pixelToTile,
   tileToPixel,
 } from "../world/grid";
-import { hasLoS } from "../world/los";
 import type { TraitId } from "../world/trait";
-import {
-  type ExitTile,
-  type ExitType,
-  allTiles,
-  isWalkable,
-} from "../world/map";
+import { type ExitTile, type ExitType, allTiles } from "../world/map";
 import { cameraBounds, exitCaptionRects, mapGrid } from "../ui/map-view";
 import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../ui/orientation";
@@ -81,6 +75,7 @@ import {
   moveCost,
   putWeaponInHand,
 } from "../systems/run-state";
+import { vigilantTiles } from "../systems/vigilant";
 import { isRangedWeapon } from "../world/weapon";
 
 const TILE_SIZE = viewport.TILE_SIZE;
@@ -390,34 +385,15 @@ export class RunScene extends Phaser.Scene {
     this.refreshPanel();
   }
 
-  /**
-   * Spec 0013 — render the persistent LoS cones for the Vigilant
-   * trait. Tinted rectangles cover every walkable tile that has LoS
-   * to any ranged enemy. Skipped entirely when Vigilant isn't picked
-   * so non-Vigilant runs stay visually quiet.
-   */
+  /** Spec 0013 — tint the tiles of the Vigilant overlay. */
   private refreshLosCones(): void {
     this.losConesLayer.removeAll(true);
-    if (!this.state.traits.includes("vigilant")) return;
-    const rangedEnemies = this.state.enemies.filter((e) => e.kind === "ranged");
-    if (rangedEnemies.length === 0) return;
-    const seen = new Set<string>();
-    for (const enemy of rangedEnemies) {
-      for (const { pos } of allTiles(this.state.map)) {
-        if (!isWalkable(this.state.map, pos)) continue;
-        const key = `${pos.col},${pos.row}`;
-        if (seen.has(key)) continue;
-        if (pos.col === enemy.position.col && pos.row === enemy.position.row) {
-          continue;
-        }
-        if (!hasLoS(enemy.position, pos, this.state.map)) continue;
-        seen.add(key);
-        const px = tileToPixel(pos, this.gridCfg);
-        const overlay = this.add
-          .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.enemyMelee, 0.15)
-          .setOrigin(0, 0);
-        this.losConesLayer.add(overlay);
-      }
+    for (const pos of vigilantTiles(this.state)) {
+      const px = tileToPixel(pos, this.gridCfg);
+      const overlay = this.add
+        .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.enemyMelee, 0.15)
+        .setOrigin(0, 0);
+      this.losConesLayer.add(overlay);
     }
   }
 
