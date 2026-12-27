@@ -382,46 +382,65 @@ export function advanceTurn(state: RunState): RunState {
 // ----- Items (spec 0010) -----
 
 /**
- * Tagged result for `useMedkit` / `useFlashbang`. The reasons are
- * disjoint per item:
- *   - `useMedkit`: `"no-item" | "insufficient-ap" | "at-full-hp" | "trait-blocked"`
- *   - `useFlashbang`: `"no-item" | "insufficient-ap"`
- *
- * The `"trait-blocked"` reason fires when Vigilant is active per spec 0013
- * (cannot heal mid-map). Captured in a single union for ergonomics;
- * callers narrow on `ok` and on the specific reason as needed.
+ * Whether the protagonist's situation allows an action, and its AP cost, or
+ * the first reason why not (spec 0021). Whose turn it is and the run end are
+ * left out: the panel also asks during the enemy turn, and must read the same.
  */
+export type ActionCheck<Reason extends string> =
+  | { ok: true; cost: number }
+  | { ok: false; reason: Reason };
+
+export type MedkitRefusal =
+  | "trait-blocked"
+  | "no-item"
+  | "at-full-hp"
+  | "insufficient-ap";
+
+export type FlashbangRefusal = "no-item" | "insufficient-ap";
+
+/** Tagged result for `useMedkit` / `useFlashbang`. */
 export type UseItemResult =
   | { ok: true; state: RunState; stunned: number }
-  | {
-      ok: false;
-      reason:
-        | "no-item"
-        | "insufficient-ap"
-        | "at-full-hp"
-        | "trait-blocked"
-        | "run-ended";
-    };
+  | { ok: false; reason: MedkitRefusal | FlashbangRefusal | "run-ended" };
 
-/**
- * Heal the protagonist by `ITEM_MEDKIT_HEAL` (capped at `maxHP`),
- * decrement `inventory.medkit`, decrement `currentAP`. Rejects if no
- * medkit, no AP, or already at full HP (per spec 0010 open-question
- * resolution: at-full-hp use is a no-op rejection, not a wasted item).
- */
-export function useMedkit(state: RunState): UseItemResult {
-  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+export function checkMedkit(state: RunState): ActionCheck<MedkitRefusal> {
   const p = state.protagonist;
-  // Spec 0013: Vigilant cannot heal mid-map. Reject before any other
-  // check so the trait's gameplay rule reads as the headline reason.
+  // Spec 0013: Vigilant can never heal, so that reason comes before any other.
   if (state.traits.includes("vigilant")) {
     return { ok: false, reason: "trait-blocked" };
   }
   if (p.inventory.medkit <= 0) return { ok: false, reason: "no-item" };
-  if (p.currentAP < balance.USE_ITEM_AP_COST) {
-    return { ok: false, reason: "insufficient-ap" };
-  }
   if (p.currentHP >= p.maxHP) return { ok: false, reason: "at-full-hp" };
+  return checkAp(state, balance.USE_ITEM_AP_COST);
+}
+
+export function checkFlashbang(state: RunState): ActionCheck<FlashbangRefusal> {
+  if (state.protagonist.inventory.flashbang <= 0) {
+    return { ok: false, reason: "no-item" };
+  }
+  return checkAp(state, balance.USE_ITEM_AP_COST);
+}
+
+function checkAp(
+  state: RunState,
+  cost: number,
+): ActionCheck<"insufficient-ap"> {
+  return state.protagonist.currentAP < cost
+    ? { ok: false, reason: "insufficient-ap" }
+    : { ok: true, cost };
+}
+
+/**
+ * Heal the protagonist by `ITEM_MEDKIT_HEAL` (capped at `maxHP`),
+ * decrement `inventory.medkit`, decrement `currentAP`. Refused when
+ * `checkMedkit` refuses it (per spec 0010 open-question resolution:
+ * at-full-hp use is a no-op rejection, not a wasted item).
+ */
+export function useMedkit(state: RunState): UseItemResult {
+  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+  const check = checkMedkit(state);
+  if (!check.ok) return check;
+  const p = state.protagonist;
   const nextHP = Math.min(p.maxHP, p.currentHP + balance.ITEM_MEDKIT_HEAL);
   return {
     ok: true,
@@ -431,7 +450,7 @@ export function useMedkit(state: RunState): UseItemResult {
       protagonist: {
         ...p,
         currentHP: nextHP,
-        currentAP: p.currentAP - balance.USE_ITEM_AP_COST,
+        currentAP: p.currentAP - check.cost,
         inventory: { ...p.inventory, medkit: p.inventory.medkit - 1 },
       },
     },
@@ -455,11 +474,9 @@ export function enemiesInFlashbangReach(state: RunState): Enemy[] {
  */
 export function useFlashbang(state: RunState): UseItemResult {
   if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+  const check = checkFlashbang(state);
+  if (!check.ok) return check;
   const p = state.protagonist;
-  if (p.inventory.flashbang <= 0) return { ok: false, reason: "no-item" };
-  if (p.currentAP < balance.USE_ITEM_AP_COST) {
-    return { ok: false, reason: "insufficient-ap" };
-  }
   const stunned = enemiesInFlashbangReach(state);
   const nextEnemies = state.enemies.map((e) =>
     stunned.includes(e) ? { ...e, stunnedTurns: 1 } : e,
@@ -472,7 +489,7 @@ export function useFlashbang(state: RunState): UseItemResult {
       enemies: nextEnemies,
       protagonist: {
         ...p,
-        currentAP: p.currentAP - balance.USE_ITEM_AP_COST,
+        currentAP: p.currentAP - check.cost,
         inventory: { ...p.inventory, flashbang: p.inventory.flashbang - 1 },
       },
     },
@@ -607,31 +624,32 @@ export function pistolApCost(traits: TraitId[]): number {
   return traits.includes("marksman") ? 1 : balance.ATTACK_AP_COST;
 }
 
+export type ReloadRefusal = "no-magazines" | "already-full" | "insufficient-ap";
+
 export type ReloadResult =
   | { ok: true; state: RunState }
-  | {
-      ok: false;
-      reason: "no-magazines" | "insufficient-ap" | "already-full" | "run-ended";
-    };
+  | { ok: false; reason: ReloadRefusal | "run-ended" };
+
+export function checkReload(state: RunState): ActionCheck<ReloadRefusal> {
+  const p = state.protagonist;
+  if (p.pistolMagazines <= 0) return { ok: false, reason: "no-magazines" };
+  if (p.pistolAmmo >= balance.PISTOL_MAG_SIZE) {
+    return { ok: false, reason: "already-full" };
+  }
+  return checkAp(state, balance.RELOAD_AP_COST);
+}
 
 /**
  * Spec 0015 — refill the pistol from a spare magazine. Costs
  * `RELOAD_AP_COST` AP regardless of trait (Marksman discounts
- * shots, not reloads). Rejects when no spare, no AP, or the
- * chamber is already full.
+ * shots, not reloads). Rounds still in the pistol are lost (spec 0021).
+ * Refused when `checkReload` refuses it.
  */
 export function reloadPistol(state: RunState): ReloadResult {
   if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
+  const check = checkReload(state);
+  if (!check.ok) return check;
   const p = state.protagonist;
-  if (p.pistolAmmo >= balance.PISTOL_MAG_SIZE) {
-    return { ok: false, reason: "already-full" };
-  }
-  if (p.pistolMagazines <= 0) {
-    return { ok: false, reason: "no-magazines" };
-  }
-  if (p.currentAP < balance.RELOAD_AP_COST) {
-    return { ok: false, reason: "insufficient-ap" };
-  }
   return {
     ok: true,
     state: {
@@ -640,7 +658,7 @@ export function reloadPistol(state: RunState): ReloadResult {
         ...p,
         pistolAmmo: balance.PISTOL_MAG_SIZE,
         pistolMagazines: p.pistolMagazines - 1,
-        currentAP: p.currentAP - balance.RELOAD_AP_COST,
+        currentAP: p.currentAP - check.cost,
       },
     },
   };
