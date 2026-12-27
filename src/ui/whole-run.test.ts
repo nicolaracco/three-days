@@ -13,6 +13,7 @@ import {
   DEFAULT_CHOICE,
   type Tap,
   choiceAfterAction,
+  choiceAfterConsequence,
   tapResult,
 } from "./player-choice";
 import { playerOptions } from "./player-options";
@@ -25,6 +26,7 @@ function startRun(seed: number) {
 
   function adopt(consequences: Consequence[]) {
     log.push(...consequences);
+    choice = consequences.reduce(choiceAfterConsequence, choice);
     state = consequences[consequences.length - 1].state;
   }
 
@@ -45,7 +47,6 @@ function startRun(seed: number) {
     endTurn() {
       const outcome = endTurn(state);
       if (!outcome.ok) throw new Error(`refused: ${outcome.reason}`);
-      choice = DEFAULT_CHOICE;
       adopt(outcome.consequences);
     },
   };

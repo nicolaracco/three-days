@@ -16,7 +16,7 @@ import { commitAttack } from "./combat";
 import type { TilePos } from "../world/grid";
 import { hasLoS } from "../world/los";
 import { bfs } from "../world/pathfind";
-import type { RunState } from "./run-state";
+import { PROTAGONIST_ID, type RunState } from "./run-state";
 
 export interface EnemyStepResult {
   state: RunState;
@@ -212,7 +212,7 @@ export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
     attackerSide: "enemy",
     attackerId: enemyId,
     weaponId: enemy.weaponId,
-    targetId: "protagonist",
+    targetId: PROTAGONIST_ID,
   });
   if (attack.ok) {
     return {

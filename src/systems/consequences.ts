@@ -12,12 +12,15 @@ import { type ItemKind, pickupItemAt } from "../world/item";
 import type { ExitType } from "../world/map";
 import { type AttackRefusal, commitAttack } from "./combat";
 import {
+  type ActorId,
   type FlashbangRefusal,
   type MedkitRefusal,
   type MoveRefusal,
   type ReloadRefusal,
   type RunEnd,
   type RunState,
+  type TurnRefusal,
+  PROTAGONIST_ID,
   reloadPistol,
   useFlashbang,
   useMedkit,
@@ -26,6 +29,7 @@ import {
   commitMove,
   planMove,
   transitionToDay2,
+  turnRefusal,
 } from "./run-state";
 import { enemyAct } from "./turn";
 
@@ -36,16 +40,13 @@ export type Action =
   | { kind: "attack"; targetId: string }
   | { kind: "reload" | ItemKind };
 
-/** `"protagonist"`, or an enemy's id. */
-export type UnitId = string;
-
 /** One thing that happened, with the run state right after it. */
 export type Consequence = { state: RunState } & (
-  | { kind: "step"; unitId: UnitId; from: TilePos; to: TilePos }
+  | { kind: "step"; actorId: ActorId; from: TilePos; to: TilePos }
   | {
       kind: "attack";
-      attackerId: UnitId;
-      targetId: UnitId;
+      attackerId: ActorId;
+      targetId: ActorId;
       weaponId: string;
       hit: boolean;
       damage: number;
@@ -59,12 +60,9 @@ export type Consequence = { state: RunState } & (
   /** A turn starting. */
   | { kind: "enemy-turn" | "player-turn" }
   /** An enemy that does not act this enemy turn, because of stun. */
-  | { kind: "turn-lost"; unitId: UnitId }
+  | { kind: "turn-lost"; actorId: ActorId }
   | { kind: "run-end"; runEnd: RunEnd }
 );
-
-/** Why the player can do nothing at all now. */
-export type TurnRefusal = "not-player-turn" | "run-ended";
 
 export type ActionRefusal =
   | TurnRefusal
@@ -85,7 +83,7 @@ export type EndTurnResult =
 
 /** Carry out a player action to the end. A refusal changes nothing. */
 export function carryOut(state: RunState, action: Action): ActionResult {
-  const reason = refusalNow(state);
+  const reason = turnRefusal(state);
   if (reason) return { ok: false, reason };
   switch (action.kind) {
     case "move":
@@ -94,22 +92,26 @@ export function carryOut(state: RunState, action: Action): ActionResult {
       return attack(state, action.targetId);
     case "reload": {
       const result = reloadPistol(state);
-      return result.ok ? only({ kind: "reload", state: result.state }) : result;
+      return result.ok
+        ? succeedWith({ kind: "reload", state: result.state })
+        : result;
     }
     case "medkit": {
       const result = useMedkit(state);
-      return result.ok ? only({ kind: "medkit", state: result.state }) : result;
+      return result.ok
+        ? succeedWith({ kind: "medkit", state: result.state })
+        : result;
     }
     case "flashbang": {
       const result = useFlashbang(state);
       if (!result.ok) return result;
       const { stunned, state: after } = result;
-      return only({ kind: "flashbang", stunned, state: after });
+      return succeedWith({ kind: "flashbang", stunned, state: after });
     }
   }
 }
 
-function only(consequence: Consequence): ActionResult {
+function succeedWith(consequence: Consequence): ActionResult {
   return { ok: true, consequences: [consequence] };
 }
 
@@ -126,7 +128,7 @@ function move(state: RunState, target: TilePos): ActionResult {
     current = step.state;
     consequences.push({
       kind: "step",
-      unitId: "protagonist",
+      actorId: PROTAGONIST_ID,
       from,
       to,
       state: current,
@@ -163,7 +165,7 @@ function attack(state: RunState, targetId: string): ActionResult {
     consequences: [
       {
         kind: "attack",
-        attackerId: "protagonist",
+        attackerId: PROTAGONIST_ID,
         targetId,
         weaponId,
         hit,
@@ -176,17 +178,12 @@ function attack(state: RunState, targetId: string): ActionResult {
   };
 }
 
-function refusalNow(state: RunState): TurnRefusal | null {
-  if (state.runEnd !== null) return "run-ended";
-  return state.activeTurn === "player" ? null : "not-player-turn";
-}
-
 /**
  * End the player turn: the whole enemy turn, then the start of the next player
  * turn. A refusal changes nothing.
  */
 export function endTurn(state: RunState): EndTurnResult {
-  const reason = refusalNow(state);
+  const reason = turnRefusal(state);
   if (reason) return { ok: false, reason };
   let current = advanceTurn(state);
   const consequences: Consequence[] = [{ kind: "enemy-turn", state: current }];
@@ -203,28 +200,28 @@ export function endTurn(state: RunState): EndTurnResult {
 
 /** Everything one enemy does in its enemy turn. Empty if it does nothing. */
 function enemyConsequences(state: RunState, enemy: Enemy): Consequence[] {
-  const unitId = enemy.id;
+  const actorId = enemy.id;
   const consequences: Consequence[] = [];
   let current = state;
   while (true) {
-    const act = enemyAct(current, unitId);
+    const act = enemyAct(current, actorId);
     current = act.state;
     switch (act.kind) {
       case "idle":
         return consequences;
       case "stunned":
-        return [{ kind: "turn-lost", unitId, state: current }];
+        return [{ kind: "turn-lost", actorId, state: current }];
       case "moved": {
         const { from, to } = act;
-        consequences.push({ kind: "step", unitId, from, to, state: current });
+        consequences.push({ kind: "step", actorId, from, to, state: current });
         break;
       }
       case "attacked": {
         const { hit, damage, killed } = act;
         consequences.push({
           kind: "attack",
-          attackerId: unitId,
-          targetId: "protagonist",
+          attackerId: actorId,
+          targetId: PROTAGONIST_ID,
           weaponId: enemy.weaponId,
           hit,
           damage,

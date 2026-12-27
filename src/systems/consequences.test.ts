@@ -84,9 +84,14 @@ describe("a move", () => {
   test("goes through each tile, with its position and AP", () => {
     const steps = consequencesOf(run(), { kind: "move", pos: THREE_ABOVE });
     expect(steps).toMatchObject([
-      { kind: "step", unitId: "protagonist", from: START, to: ABOVE },
-      { kind: "step", unitId: "protagonist", from: ABOVE, to: TWO_ABOVE },
-      { kind: "step", unitId: "protagonist", from: TWO_ABOVE, to: THREE_ABOVE },
+      { kind: "step", actorId: "protagonist", from: START, to: ABOVE },
+      { kind: "step", actorId: "protagonist", from: ABOVE, to: TWO_ABOVE },
+      {
+        kind: "step",
+        actorId: "protagonist",
+        from: TWO_ABOVE,
+        to: THREE_ABOVE,
+      },
     ]);
     expect(
       steps.map(({ state: { protagonist: p } }) => [p.position, p.currentAP]),
@@ -387,8 +392,8 @@ describe("the end of the player turn", () => {
     const consequences = endOf(state);
     expect(consequences).toMatchObject([
       { kind: "enemy-turn" },
-      { kind: "step", unitId: "melee", from: THREE_ABOVE, to: TWO_ABOVE },
-      { kind: "step", unitId: "melee", from: TWO_ABOVE, to: ABOVE },
+      { kind: "step", actorId: "melee", from: THREE_ABOVE, to: TWO_ABOVE },
+      { kind: "step", actorId: "melee", from: TWO_ABOVE, to: ABOVE },
       {
         kind: "attack",
         attackerId: "ranged",
@@ -400,7 +405,7 @@ describe("the end of the player turn", () => {
         state: { activeTurn: "enemy", protagonist: { currentHP: 5 } },
       },
       // Too little AP is left for another shot, but enough for a step.
-      { kind: "step", unitId: "ranged", from: { col: 0, row: 7 } },
+      { kind: "step", actorId: "ranged", from: { col: 0, row: 7 } },
       { kind: "player-turn", state: { protagonist: { currentHP: 5 } } },
     ]);
     expect(consequences).toHaveLength(6);
@@ -471,7 +476,7 @@ describe("the end of the player turn", () => {
         { kind: "enemy-turn", state: { enemies: [{ stunnedTurns: 1 }] } },
         {
           kind: "turn-lost",
-          unitId: "alien",
+          actorId: "alien",
           state: { enemies: [{ stunnedTurns: 0, position }] },
         },
         { kind: "player-turn", state: { protagonist: { currentHP: 6 } } },

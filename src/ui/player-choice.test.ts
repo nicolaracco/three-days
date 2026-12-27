@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { carryOut } from "../systems/consequences";
+import { type Consequence, carryOut, endTurn } from "../systems/consequences";
 import {
   type RunState,
   advanceTurn,
@@ -13,6 +13,7 @@ import {
   DEFAULT_CHOICE,
   type Tap,
   choiceAfterAction,
+  choiceAfterConsequence,
   tapResult,
 } from "./player-choice";
 import {
@@ -361,6 +362,63 @@ describe("after an action", () => {
         staged: null,
         refusedAction: null,
       });
+    }
+  });
+});
+
+describe("while the end of the turn plays", () => {
+  const INSPECTING: PlayerChoice = {
+    selection: { kind: "enemy", id: "a" },
+    staged: null,
+    refusedAction: null,
+  };
+
+  /** What is played when the turn ends with an alien three steps away. */
+  function played(enemy: Partial<Enemy> = {}): Consequence[] {
+    const result = endTurn(run([{ ...alien("a", FAR), ...enemy }]));
+    if (!result.ok) throw new Error(`refused: ${result.reason}`);
+    return result.consequences;
+  }
+
+  test("the enemy turn starting selects the protagonist and drops the stage", () => {
+    const choice: PlayerChoice = {
+      selection: { kind: "tile", pos: LEFT },
+      staged: { kind: "move", pos: LEFT },
+      refusedAction: "medkit",
+    };
+    const [enemyTurn] = played();
+    expect(enemyTurn.kind).toBe("enemy-turn");
+    expect(choiceAfterConsequence(choice, enemyTurn)).toEqual(DEFAULT_CHOICE);
+  });
+
+  test("what the player inspects survives the enemies' steps, until the player turn starts", () => {
+    const [, ...rest] = played();
+    const selected = rest.map((consequence) => [
+      consequence.kind,
+      choiceAfterConsequence(INSPECTING, consequence).selection.kind,
+    ]);
+    expect(selected).toEqual([
+      ["step", "enemy"],
+      ["step", "enemy"],
+      ["step", "enemy"],
+      ["player-turn", "protagonist"],
+    ]);
+  });
+
+  test("it survives an enemy's attack, a turn lost to stun and the run end", () => {
+    const consequences = [
+      ...played({ position: ABOVE }),
+      ...played({ stunnedTurns: 1 }),
+    ].filter((c) => c.kind !== "enemy-turn" && c.kind !== "player-turn");
+    expect(consequences.map((c) => c.kind)).toEqual([
+      "attack",
+      "run-end",
+      "turn-lost",
+    ]);
+    for (const consequence of consequences) {
+      expect(choiceAfterConsequence(INSPECTING, consequence)).toEqual(
+        INSPECTING,
+      );
     }
   });
 });
