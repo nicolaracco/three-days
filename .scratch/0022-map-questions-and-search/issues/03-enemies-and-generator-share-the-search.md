@@ -1,6 +1,6 @@
 # 03: Enemies and the generator use the same search
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** 02
 
 **What to build:** aliens and the map generator use the search from ticket 02, and the old ones are deleted. Melee aliens step exactly as before. Ranged aliens still take a shortest way to a shot, but may choose a different one when several are equally short.
