@@ -1,17 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { commitAttack } from "../systems/combat";
+import { carryOut } from "../systems/consequences";
 import {
   type RunState,
   advanceTurn,
-  commitMove,
   createRunStateFromMap,
-  reloadPistol,
-  useFlashbang,
-  useMedkit,
 } from "../systems/run-state";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
-import { loadDay1Map } from "../world/map";
+import { type Tile, loadDay1Map } from "../world/map";
 import type { CarriedWeaponId } from "../world/weapon";
 import {
   DEFAULT_CHOICE,
@@ -22,7 +18,6 @@ import {
 import {
   type ActionId,
   type PlayerChoice,
-  type StagedAction,
   playerOptions,
 } from "./player-options";
 
@@ -277,36 +272,65 @@ describe("taps on the panel", () => {
   });
 });
 
-describe("after an action", () => {
-  function carriedOut(state: RunState, action: StagedAction): RunState {
-    const result = (() => {
-      switch (action.kind) {
-        case "move":
-          return commitMove(state, action.pos);
-        case "attack":
-          return commitAttack(state, {
-            attackerSide: "player",
-            weaponId: state.protagonist.weaponInHand,
-            targetId: action.targetId,
-          });
-        case "reload":
-          return reloadPistol(state);
-        case "medkit":
-          return useMedkit(state);
-        case "flashbang":
-          return useFlashbang(state);
-      }
-    })();
-    if (!result.ok) throw new Error(`refused: ${result.reason}`);
-    return result.state;
+describe("a tap on the map stages an action exactly when it can be carried out", () => {
+  const GATED: Tile = {
+    kind: "exit",
+    exitType: "fire-escape",
+    traitGate: "athletic",
+  };
+
+  /** Two aliens in reach, one behind a wall, and a gated exit. */
+  function crowded(protagonist: Partial<RunState["protagonist"]>): RunState {
+    const state = run(
+      [
+        alien("near", ABOVE),
+        alien("far", FAR),
+        alien("hidden", { col: 9, row: 7 }),
+      ],
+      protagonist,
+    );
+    const tiles = state.map.tiles.map((row) => row.slice());
+    tiles[7][8] = { kind: "wall" };
+    tiles[7][3] = GATED;
+    return { ...state, map: { ...state.map, tiles } };
   }
 
+  test.each([
+    { weaponInHand: "pistol", currentAP: 4 },
+    { weaponInHand: "pistol", currentAP: 1 },
+    { weaponInHand: "pistol", currentAP: 4, pistolAmmo: 0 },
+    { weaponInHand: "improvised-melee", currentAP: 2 },
+    { weaponInHand: "improvised-melee", currentAP: 0 },
+  ] as const)("%j", (protagonist) => {
+    const state = crowded(protagonist);
+    for (let row = 0; row < state.map.height; row++) {
+      for (let col = 0; col < state.map.width; col++) {
+        const pos = { col, row };
+        const enemy = state.enemies.find(
+          (e) => e.position.col === col && e.position.row === row,
+        );
+        const { ok } = carryOut(
+          state,
+          enemy
+            ? { kind: "attack", targetId: enemy.id }
+            : { kind: "move", pos },
+        );
+        const { staged } = tapAll(state, on(pos)).choice;
+        expect({ pos, staged: staged !== null }).toEqual({ pos, staged: ok });
+      }
+    }
+  });
+});
+
+describe("after an action", () => {
   /** The choice left once the action the last tap confirms is carried out. */
   function choiceAfter(state: RunState, ...taps: Tap[]): PlayerChoice {
     const { choice, request } = tapAll(state, ...taps);
     if (request?.kind !== "act") throw new Error("nothing was confirmed");
     const { action } = request;
-    return choiceAfterAction(carriedOut(state, action), choice, action);
+    const result = carryOut(state, action);
+    if (!result.ok) throw new Error(`refused: ${result.reason}`);
+    return choiceAfterAction(result.consequences[0].state, choice, action);
   }
 
   const MELEE = { weaponInHand: "improvised-melee" } as const;

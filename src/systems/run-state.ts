@@ -116,7 +116,7 @@ export type PlanMoveResult =
  *
  * On success, `path` is the BFS-shortest tile sequence from the
  * protagonist's pre-move position to `target`, inclusive of both
- * endpoints. The scene uses it to animate the move tile-by-tile.
+ * endpoints.
  */
 export type CommitMoveResult =
   | { ok: true; state: RunState; path: TilePos[] }
@@ -539,8 +539,8 @@ export function useFlashbang(state: RunState): UseItemResult {
  * kept; `enterMap` sets everything else. Pure: returns a fresh `RunState`.
  *
  * Caller guarantees `state.currentDay === 1` and the player has just
- * stepped onto an exit tile of `exitType`. Defensive checks live in
- * the scene, not here — the reducer trusts its input shape.
+ * stepped onto an exit tile of `exitType`. `carryOut` checks both, not this
+ * function.
  */
 export function transitionToDay2(
   state: RunState,
@@ -559,9 +559,8 @@ export function transitionToDay2(
 
 /**
  * Compute the run's terminal state. Idempotent — once `state.runEnd`
- * is set, subsequent calls return the input unchanged. The scene calls
- * this after every state mutation that could change a win/loss bit
- * (post-attack, post-enemy-turn, post-transition, post-medkit, etc.).
+ * is set, subsequent calls return the input unchanged. Called after every
+ * attack and at the start of each player turn (spec 0021).
  *
  * Win conditions:
  *   - Day 2 lobby: `commander-dead` once no enemy with `isCommander`

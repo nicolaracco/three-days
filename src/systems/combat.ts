@@ -35,17 +35,17 @@ export interface AttackParams {
   targetId: string;
 }
 
-type AttackFailure = {
-  ok: false;
-  reason:
-    | "out-of-range"
-    | "insufficient-ap"
-    | "no-weapon"
-    | "no-target"
-    | "no-line-of-sight"
-    | "no-ammo"
-    | "run-ended";
-};
+/** Why an attack is refused. */
+export type AttackRefusal =
+  | "out-of-range"
+  | "insufficient-ap"
+  | "no-weapon"
+  | "no-target"
+  | "no-line-of-sight"
+  | "no-ammo"
+  | "run-ended";
+
+type AttackFailure = { ok: false; reason: AttackRefusal };
 
 export type AttackResult =
   | { ok: true; damage: number; level: HitChance }
