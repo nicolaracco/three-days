@@ -1,6 +1,6 @@
 # 01: The map answers questions about its tiles
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** [ticket 05 of spec 0021](../../0021-rules-out-of-the-scene/issues/05-enemy-turn-returns-consequences.md)
 
 **What to build:** one place says which tile is at a position, whether it can be walked on, and whether a trait gate is closed to the protagonist. Everything that reads tiles asks it. Play is unchanged.

@@ -1,6 +1,6 @@
 # Spec 0022: Map questions and search
 
-**Status:** ready-for-agent
+**Status:** In progress
 **Related ADRs:** ADR-0004, ADR-0005, ADR-0007, ADR-0009, ADR-0012
 **Blocked by:** [ticket 17](../../.scratch/as-built-audit/issues/17-one-way-source-folders.md) and [spec 0021](0021-rules-out-of-the-scene.md). Build it before the Day 1 generation spec, which changes the same code.
 **Origin:** The architecture review of 2026-12-26 and the decisions the maintainer made on it.
