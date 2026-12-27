@@ -24,6 +24,10 @@ export interface GridConfig {
   tileSize: number;
 }
 
+export function isSameTile(a: TilePos, b: TilePos): boolean {
+  return a.col === b.col && a.row === b.row;
+}
+
 /** Top-left pixel of the given tile in scene-space coordinates. */
 export function tileToPixel(tile: TilePos, cfg: GridConfig): PixelPos {
   return {
