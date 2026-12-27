@@ -1,6 +1,6 @@
 # 05: The enemy turn returns its consequences
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** 04
 
 **What to build:** ending the turn returns the whole enemy turn and the start of the next player turn, and the scene plays it back one step at a time, as it looks today.
