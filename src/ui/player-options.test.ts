@@ -3,12 +3,8 @@ import { attackResult } from "../systems/combat";
 import { carryOut } from "../systems/consequences";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
-import {
-  type Day1Map,
-  type Tile,
-  loadDay1Map,
-  loadDay2Map,
-} from "../world/map";
+import { type Day1Map, loadDay1Map, loadDay2Map } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import { openTilePairs } from "../world/open-tile-pairs";
 import {
   type ActionId,
@@ -50,13 +46,26 @@ function alien(id: string, position: TilePos, over: Partial<Enemy> = {}) {
   } satisfies Enemy;
 }
 
-function mapWith(over: {
-  tiles?: { at: TilePos; tile: Tile }[];
-  cover?: TilePos[];
-}): Day1Map {
-  const map = loadDay1Map();
-  for (const { at, tile } of over.tiles ?? []) map.tiles[at.row][at.col] = tile;
-  return { ...map, coverTiles: over.cover ?? [] };
+/**
+ * The top of the static map, with other symbols in the column the
+ * protagonist stands in: at `FAR`, on row 4, at `ABOVE`, and just below.
+ */
+function mapWith({ far = ".", row4 = ".", above = ".", below = "." }): Day1Map {
+  return mapFromDrawing(`
+    ...........
+    ...........
+    .....${far}.....
+    ...........
+    .....${row4}.....
+    ...........
+    .....${above}.....
+    .....@.....
+    .....${below}.....
+    ...........
+    ...........
+    ...........
+    ...........
+  `);
 }
 
 function run(
@@ -180,7 +189,7 @@ describe("marks", () => {
         alien("near", { col: 5, row: 4 }),
         alien("far", { col: 5, row: 12 }),
       ],
-      map: mapWith({ cover: [ABOVE, { col: 5, row: 8 }] }),
+      map: mapWith({ above: "c", below: "c" }),
     });
     expect(marks(state)).toEqual([
       { enemyId: "near", hitChance: "risky", pips: 2 },
@@ -191,7 +200,7 @@ describe("marks", () => {
   test("an enemy behind a wall is not marked", () => {
     const state = run({
       enemies: [alien("a", FAR)],
-      map: mapWith({ tiles: [{ at: ABOVE, tile: { kind: "wall" } }] }),
+      map: mapWith({ above: "#" }),
     });
     expect(marks(state)).toEqual([]);
   });
@@ -473,23 +482,6 @@ describe("detail line", () => {
   const onEnemy = (id: string): Partial<PlayerChoice> => ({
     selection: { kind: "enemy", id },
   });
-  const exit = (
-    exitType: "stairwell" | "fire-escape",
-    at: TilePos = ABOVE,
-  ): Day1Map =>
-    mapWith({
-      tiles: [
-        {
-          at,
-          tile: {
-            kind: "exit",
-            exitType,
-            traitGate: exitType === "fire-escape" ? "athletic" : null,
-          },
-        },
-      ],
-    });
-
   test("the traits, with the protagonist selected", () => {
     expect(detail(run({ traits: ["vigilant", "marksman"] }))).toBe(
       "You · Vigilant, Marksman",
@@ -519,7 +511,7 @@ describe("detail line", () => {
   });
 
   test("an enemy that cannot be attacked says why, first reason first", () => {
-    const wall = mapWith({ tiles: [{ at: ABOVE, tile: { kind: "wall" } }] });
+    const wall = mapWith({ above: "#" });
     const reason = (protagonist: Partial<RunState["protagonist"]>) =>
       detail(
         run({
@@ -587,9 +579,28 @@ describe("detail line", () => {
     expect(detail(run(), onTile({ col: 5, row: 4 }))).toBe("Floor · cost 3 AP");
     expect(detail(run(), onTile(FAR))).toBe("Floor · out of range");
     const walled = run({
-      map: mapWith({ tiles: [{ at: ABOVE, tile: { kind: "wall" } }] }),
+      map: mapWith({ above: "#" }),
     });
     expect(detail(walled, onTile(ABOVE))).toBe("Wall");
+  });
+
+  test("a tile that only a closed gate leads to is out of range", () => {
+    const beyond = onTile({ col: 2, row: 0 });
+    const map = mapFromDrawing("@F.");
+    expect(detail(run({ map }), beyond)).toBe("Floor · out of range");
+    expect(detail(run({ map, traits: ["athletic"] }), beyond)).toBe(
+      "Floor · cost 2 AP",
+    );
+  });
+
+  test("a tile past a closed gate shows the cost of the way around", () => {
+    const map = mapFromDrawing(`
+      @F.
+      ...
+    `);
+    expect(detail(run({ map }), onTile({ col: 2, row: 0 }))).toBe(
+      "Floor · cost 4 AP",
+    );
   });
 
   test("an item on a tile is named, with the cost to reach it", () => {
@@ -607,17 +618,20 @@ describe("detail line", () => {
   });
 
   test("an exit shows the trait it needs, or its move cost", () => {
-    expect(detail(run({ map: exit("fire-escape") }), onTile(ABOVE))).toBe(
+    expect(detail(run({ map: mapWith({ above: "F" }) }), onTile(ABOVE))).toBe(
       "Exit: Fire-escape · needs Athletic",
     );
-    const athletic = run({ map: exit("fire-escape"), traits: ["athletic"] });
+    const athletic = run({
+      map: mapWith({ above: "F" }),
+      traits: ["athletic"],
+    });
     expect(detail(athletic, onTile(ABOVE))).toBe(
       "Exit: Fire-escape · cost 1 AP",
     );
-    expect(detail(run({ map: exit("stairwell") }), onTile(ABOVE))).toBe(
+    expect(detail(run({ map: mapWith({ above: "S" }) }), onTile(ABOVE))).toBe(
       "Exit: Stairwell · cost 1 AP",
     );
-    expect(detail(run({ map: exit("stairwell", FAR) }), onTile(FAR))).toBe(
+    expect(detail(run({ map: mapWith({ far: "S" }) }), onTile(FAR))).toBe(
       "Exit: Stairwell · out of range",
     );
   });
@@ -633,8 +647,8 @@ describe("detail line", () => {
     ];
     const situations: Parameters<typeof run>[0][] = [
       {},
-      { map: mapWith({ cover: [{ col: 5, row: 4 }] }) },
-      { map: mapWith({ tiles: [{ at: ABOVE, tile: { kind: "wall" } }] }) },
+      { map: mapWith({ row4: "c" }) },
+      { map: mapWith({ above: "#" }) },
       { protagonist: MELEE },
       { protagonist: { currentAP: 0 } },
       { protagonist: { pistolAmmo: 0 } },
@@ -676,14 +690,16 @@ describe("detail line", () => {
     );
 
     // Every tile kind, near and far.
-    for (const at of [ABOVE, FAR]) {
-      const wall = mapWith({ tiles: [{ at, tile: { kind: "wall" } }] });
+    for (const [at, name] of [
+      [ABOVE, "above"],
+      [FAR, "far"],
+    ] as const) {
       const states = [
         run(),
-        run({ map: wall }),
-        run({ map: exit("stairwell", at) }),
-        run({ map: exit("fire-escape", at) }),
-        run({ map: exit("fire-escape", at), traits: ["athletic"] }),
+        run({ map: mapWith({ [name]: "#" }) }),
+        run({ map: mapWith({ [name]: "S" }) }),
+        run({ map: mapWith({ [name]: "F" }) }),
+        run({ map: mapWith({ [name]: "F" }), traits: ["athletic"] }),
         { ...run(), itemsOnMap: [{ kind: "medkit" as const, position: at }] },
         {
           ...run(),

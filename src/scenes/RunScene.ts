@@ -49,11 +49,9 @@ import {
   pixelToTile,
   tileToPixel,
 } from "../world/grid";
-import { hasLoS } from "../world/los";
 import type { TraitId } from "../world/trait";
-import type { ExitTile, ExitType } from "../world/map";
+import { type ExitTile, type ExitType, allTiles } from "../world/map";
 import { cameraBounds, exitCaptionRects, mapGrid } from "../ui/map-view";
-import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../ui/orientation";
 import {
   DEFAULT_CHOICE,
@@ -72,10 +70,10 @@ import {
   PROTAGONIST_ID,
   type RunState,
   createRunState,
-  enemyTiles,
-  moveCost,
   putWeaponInHand,
+  reachableTiles,
 } from "../systems/run-state";
+import { vigilantTiles } from "../systems/vigilant";
 import { isRangedWeapon } from "../world/weapon";
 
 const TILE_SIZE = viewport.TILE_SIZE;
@@ -267,20 +265,17 @@ export class RunScene extends Phaser.Scene {
 
   private renderMap(): void {
     const exits: ExitTile[] = [];
-    for (let row = 0; row < this.state.map.height; row++) {
-      for (let col = 0; col < this.state.map.width; col++) {
-        const tile = this.state.map.tiles[row][col];
-        const px = tileToPixel({ col, row }, this.gridCfg);
-        const fill = tileFillColor(tile);
-        this.add
-          .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, fill)
-          .setOrigin(0, 0)
-          .setStrokeStyle(1, COLOR.tileBorder);
-        if (tile.kind === "exit") {
-          exits.push(tile);
-          if (tile.traitGate === "athletic") {
-            this.add.circle(px.x + 6, px.y + 6, 3, COLOR.exitGateMarker);
-          }
+    for (const { pos, tile } of allTiles(this.state.map)) {
+      const px = tileToPixel(pos, this.gridCfg);
+      const fill = tileFillColor(tile);
+      this.add
+        .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, fill)
+        .setOrigin(0, 0)
+        .setStrokeStyle(1, COLOR.tileBorder);
+      if (tile.kind === "exit") {
+        exits.push(tile);
+        if (tile.traitGate === "athletic") {
+          this.add.circle(px.x + 6, px.y + 6, 3, COLOR.exitGateMarker);
         }
       }
     }
@@ -388,37 +383,15 @@ export class RunScene extends Phaser.Scene {
     this.refreshPanel();
   }
 
-  /**
-   * Spec 0013 — render the persistent LoS cones for the Vigilant
-   * trait. Tinted rectangles cover every walkable tile that has LoS
-   * to any ranged enemy. Skipped entirely when Vigilant isn't picked
-   * so non-Vigilant runs stay visually quiet.
-   */
+  /** Spec 0013 — tint the tiles of the Vigilant overlay. */
   private refreshLosCones(): void {
     this.losConesLayer.removeAll(true);
-    if (!this.state.traits.includes("vigilant")) return;
-    const rangedEnemies = this.state.enemies.filter((e) => e.kind === "ranged");
-    if (rangedEnemies.length === 0) return;
-    const seen = new Set<string>();
-    for (const enemy of rangedEnemies) {
-      for (let row = 0; row < this.state.map.height; row++) {
-        for (let col = 0; col < this.state.map.width; col++) {
-          const tile = this.state.map.tiles[row][col];
-          if (tile.kind !== "floor" && tile.kind !== "exit") continue;
-          const key = `${col},${row}`;
-          if (seen.has(key)) continue;
-          if (col === enemy.position.col && row === enemy.position.row) {
-            continue;
-          }
-          if (!hasLoS(enemy.position, { col, row }, this.state.map)) continue;
-          seen.add(key);
-          const px = tileToPixel({ col, row }, this.gridCfg);
-          const overlay = this.add
-            .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.enemyMelee, 0.15)
-            .setOrigin(0, 0);
-          this.losConesLayer.add(overlay);
-        }
-      }
+    for (const pos of vigilantTiles(this.state)) {
+      const px = tileToPixel(pos, this.gridCfg);
+      const overlay = this.add
+        .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.enemyMelee, 0.15)
+        .setOrigin(0, 0);
+      this.losConesLayer.add(overlay);
     }
   }
 
@@ -500,17 +473,8 @@ export class RunScene extends Phaser.Scene {
     this.targetingLayer.removeAll(true);
     if (this.state.activeTurn !== "player") return;
     if (this.state.protagonist.currentHP <= 0) return;
-    const { position, currentAP } = this.state.protagonist;
-    const candidates = reachableTiles(
-      position,
-      currentAP,
-      this.state.map,
-      enemyTiles(this.state),
-    );
-    for (const tile of candidates) {
-      const cost = moveCost(this.state, tile);
-      if (cost === null) continue;
-      const px = tileToPixel(tile, this.gridCfg);
+    for (const { pos, cost } of reachableTiles(this.state)) {
+      const px = tileToPixel(pos, this.gridCfg);
       const overlay = this.add
         .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.reachable, 0.18)
         .setOrigin(0, 0);

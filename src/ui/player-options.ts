@@ -19,7 +19,7 @@ import type { HitChance } from "../systems/cover";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
 import type { ItemKind } from "../world/item";
-import type { ExitType } from "../world/map";
+import { type ExitType, isGateClosed, tileAt } from "../world/map";
 import {
   type ActionCheck,
   type FlashbangRefusal,
@@ -331,13 +331,12 @@ function enemyName(enemy: Enemy): string {
 }
 
 function tileDetail(state: RunState, pos: TilePos): string {
-  const tile = state.map.tiles[pos.row]?.[pos.col];
+  const tile = tileAt(state.map, pos);
   if (!tile || tile.kind === "wall") return "Wall";
   const cost = moveCost(state, pos);
   const reach = cost === null ? "out of range" : `cost ${cost} AP`;
   if (tile.kind === "exit") {
-    const isGated =
-      tile.traitGate === "athletic" && !state.traits.includes("athletic");
+    const isGated = isGateClosed(state.map, pos, state.traits);
     return `Exit: ${EXIT_NAME[tile.exitType]} · ${isGated ? "needs Athletic" : reach}`;
   }
   const item = state.itemsOnMap.find(

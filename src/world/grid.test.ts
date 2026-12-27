@@ -5,7 +5,6 @@ import {
   isInMapArea,
   pixelToTile,
   tileToPixel,
-  tilesInRange,
 } from "./grid";
 
 const cfg: GridConfig = {
@@ -58,51 +57,5 @@ describe("isInMapArea", () => {
       false,
     ); // below map
     expect(isInMapArea({ x: 3, y: 100 }, bounds, cfg)).toBe(false); // left of map
-  });
-});
-
-describe("tilesInRange", () => {
-  test("range = 0 returns the start tile only", () => {
-    const result = tilesInRange({ col: 5, row: 7 }, 0, bounds);
-    expect(result).toEqual([{ col: 5, row: 7 }]);
-  });
-
-  test("range = 1 returns the start tile plus the four cardinals", () => {
-    const result = tilesInRange({ col: 5, row: 7 }, 1, bounds);
-    const sorted = result
-      .slice()
-      .sort((a, b) => a.row - b.row || a.col - b.col);
-    expect(sorted).toEqual([
-      { col: 5, row: 6 },
-      { col: 4, row: 7 },
-      { col: 5, row: 7 },
-      { col: 6, row: 7 },
-      { col: 5, row: 8 },
-    ]);
-  });
-
-  test("range = 4 returns a Manhattan diamond of 41 tiles for a center start (no clipping)", () => {
-    // 1 + 4 + 8 + 12 + 16 = 41 tiles in a Manhattan diamond of radius 4
-    const result = tilesInRange({ col: 5, row: 7 }, 4, bounds);
-    expect(result).toHaveLength(41);
-  });
-
-  test("range clips to map bounds at edges", () => {
-    const result = tilesInRange({ col: 0, row: 0 }, 2, bounds);
-    // From corner with range 2, only tiles where col + row <= 2 inside the quadrant
-    // Manhattan-2 diamond restricted to col >= 0 and row >= 0:
-    // (0,0), (1,0), (2,0), (0,1), (1,1), (0,2) — 6 tiles
-    expect(result).toHaveLength(6);
-    const sorted = result
-      .slice()
-      .sort((a, b) => a.row - b.row || a.col - b.col);
-    expect(sorted).toEqual([
-      { col: 0, row: 0 },
-      { col: 1, row: 0 },
-      { col: 2, row: 0 },
-      { col: 0, row: 1 },
-      { col: 1, row: 1 },
-      { col: 0, row: 2 },
-    ]);
   });
 });

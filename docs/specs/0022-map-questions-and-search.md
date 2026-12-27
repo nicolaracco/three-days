@@ -1,6 +1,6 @@
 # Spec 0022: Map questions and search
 
-**Status:** ready-for-agent
+**Status:** Done
 **Related ADRs:** ADR-0004, ADR-0005, ADR-0007, ADR-0009, ADR-0012
 **Blocked by:** [ticket 17](../../.scratch/as-built-audit/issues/17-one-way-source-folders.md) and [spec 0021](0021-rules-out-of-the-scene.md). Build it before the Day 1 generation spec, which changes the same code.
 **Origin:** The architecture review of 2026-12-26 and the decisions the maintainer made on it.
@@ -115,11 +115,11 @@ The game plays as before, with two exceptions:
 - One shared test helper builds a map from a small text drawing. It replaces the hand-made maps and copied tile rows in every test this spec touches.
 - Before the old searches are deleted, old and new are compared over many generated maps: the same paths for the protagonist and melee aliens when no closed gate is on the way, and the same distance to a shot for ranged aliens. The comparison is not kept.
 - Scene code has no automated tests (ADR-0009). Manual play-test, on desktop and iPhone Safari portrait:
-  - [ ] Start several runs. The reachable tiles and their costs look right, next to walls, enemies and exits.
-  - [ ] Without Athletic, select the fire escape. It says "needs Athletic" and stages nothing.
-  - [ ] With Athletic, walk onto the fire escape and reach the Rooftop.
-  - [ ] On the Rooftop, ranged aliens move to get a shot and never overlap.
-  - [ ] As Vigilant, the overlay follows ranged aliens and shrinks as they die.
+  - [x] Start several runs. The reachable tiles and their costs look right, next to walls, enemies and exits.
+  - [x] Without Athletic, select the fire escape. It says "needs Athletic" and stages nothing.
+  - [x] With Athletic, walk onto the fire escape and reach the Rooftop.
+  - [x] On the Rooftop, ranged aliens move to get a shot and never overlap.
+  - [x] As Vigilant, the overlay follows ranged aliens and shrinks as they die.
 
 ## Out of Scope
 

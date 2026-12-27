@@ -7,8 +7,9 @@
 import { expect, test } from "bun:test";
 import { type Consequence, carryOut, endTurn } from "../systems/consequences";
 import { type RunState, createRunState, moveCost } from "../systems/run-state";
-import type { TilePos } from "../world/grid";
-import { bfs } from "../world/pathfind";
+import { type TilePos, isSameTile } from "../world/grid";
+import { allTiles } from "../world/map";
+import { shortestPath } from "../world/search";
 import {
   DEFAULT_CHOICE,
   type Tap,
@@ -69,21 +70,20 @@ function nextTap(state: RunState, options: ReturnType<typeof playerOptions>) {
 function objectiveTile(state: RunState): TilePos {
   const commander = state.enemies.find((e) => e.isCommander);
   if (commander) return commander.position;
-  for (const [row, tiles] of state.map.tiles.entries()) {
-    const col = tiles.findIndex(
-      (t) => t.kind === "exit" && t.exitType === "stairwell",
-    );
-    if (col >= 0) return { col, row };
-  }
+  const stairwell = allTiles(state.map).find(
+    ({ tile }) => tile.kind === "exit" && tile.exitType === "stairwell",
+  );
+  if (stairwell) return stairwell.pos;
   throw new Error("no objective");
 }
 
 /** The furthest tile on the way to `goal` that can be reached now. */
 function tileTowards(state: RunState, goal: TilePos): TilePos | undefined {
-  const blocked = state.enemies
-    .map((e) => e.position)
-    .filter((p) => p.col !== goal.col || p.row !== goal.row);
-  const path = bfs(state.protagonist.position, goal, state.map, blocked) ?? [];
+  const isGoal = (p: TilePos) => isSameTile(p, goal);
+  const isClosed = (p: TilePos) =>
+    !isGoal(p) && state.enemies.some((e) => isSameTile(e.position, p));
+  const start = state.protagonist.position;
+  const path = shortestPath(state.map, start, isClosed, isGoal) ?? [];
   return path.filter((pos) => moveCost(state, pos) !== null).pop();
 }
 

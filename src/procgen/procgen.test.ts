@@ -1,6 +1,8 @@
 import { test, expect, describe } from "bun:test";
 import { type Chunk, loadChunks } from "./chunk";
-import type { Day1Map, Tile } from "../world/map";
+import type { TilePos } from "../world/grid";
+import { type Day1Map, type ExitTile, allTiles, tileAt } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import { generateMap, isFullyConnected, stitch } from "./procgen";
 import { createRng } from "../world/rng";
 
@@ -153,7 +155,10 @@ describe("generateMap", () => {
       const map = generateMap(createRng(s));
       expect(map.width).toBeGreaterThan(0);
       expect(map.height).toBeGreaterThan(0);
-      expect(map.tiles).toHaveLength(map.height);
+      expect(allTiles(map).at(-1)?.pos).toEqual({
+        col: map.width - 1,
+        row: map.height - 1,
+      });
     }
   });
 
@@ -174,17 +179,15 @@ describe("generateMap", () => {
   test("no door tiles appear in the stitched output (doors → floor or exit)", () => {
     const map = generateMap(createRng(1));
     const allowed = new Set(["floor", "wall", "exit"]);
-    for (const row of map.tiles) {
-      for (const tile of row) {
-        expect(allowed.has(tile.kind)).toBe(true);
-      }
+    for (const { tile } of allTiles(map)) {
+      expect(allowed.has(tile.kind)).toBe(true);
     }
   });
 
   test("the start tile is always a floor tile", () => {
     for (let s = 1; s <= 20; s++) {
       const map = generateMap(createRng(s));
-      expect(map.tiles[map.start.row][map.start.col].kind).toBe("floor");
+      expect(tileAt(map, map.start)?.kind).toBe("floor");
     }
   });
 
@@ -193,7 +196,7 @@ describe("generateMap", () => {
       const map = generateMap(createRng(s));
       expect(map.spawnSlots.length).toBeGreaterThanOrEqual(1);
       for (const slot of map.spawnSlots) {
-        expect(map.tiles[slot.row][slot.col].kind).toBe("floor");
+        expect(tileAt(map, slot)?.kind).toBe("floor");
       }
     }
   });
@@ -280,76 +283,34 @@ describe("generateMap slot translation (specs 0010, 0014)", () => {
 });
 
 describe("isFullyConnected", () => {
-  test("returns true for a hand-crafted single-floor map", () => {
-    const map: Day1Map = {
-      width: 1,
-      height: 1,
-      start: { col: 0, row: 0 },
-      tiles: [[{ kind: "floor" }]],
-      spawnSlots: [],
-      itemsOnMap: [],
-      coverTiles: [],
-    };
-    expect(isFullyConnected(map, map.start)).toBe(true);
-  });
-
-  test("returns false for a hand-crafted disconnected map", () => {
-    const tiles: Tile[][] = [
-      [{ kind: "floor" }, { kind: "wall" }, { kind: "floor" }],
-      [{ kind: "wall" }, { kind: "wall" }, { kind: "wall" }],
-      [{ kind: "floor" }, { kind: "wall" }, { kind: "floor" }],
-    ];
-    const map: Day1Map = {
-      width: 3,
-      height: 3,
-      start: { col: 0, row: 0 },
-      tiles,
-      spawnSlots: [],
-      itemsOnMap: [],
-      coverTiles: [],
-    };
-    expect(isFullyConnected(map, map.start)).toBe(false);
-  });
-
-  test("returns true for a fully-connected hand-crafted map", () => {
-    const tiles: Tile[][] = [
-      [{ kind: "floor" }, { kind: "floor" }],
-      [{ kind: "floor" }, { kind: "floor" }],
-    ];
-    const map: Day1Map = {
-      width: 2,
-      height: 2,
-      start: { col: 0, row: 0 },
-      tiles,
-      spawnSlots: [],
-      itemsOnMap: [],
-      coverTiles: [],
-    };
-    expect(isFullyConnected(map, map.start)).toBe(true);
+  test.each([
+    ["a single floor", ".", true],
+    ["floors cut off from each other", ".#.\n###\n.#.", false],
+    ["all floor", "..\n..", true],
+    ["a floor behind a gated exit", ".F.", true],
+  ])("%s: %j is %p", (_, drawing, connected) => {
+    const map = mapFromDrawing(drawing);
+    expect(isFullyConnected(map, map.start)).toBe(connected);
   });
 });
 
 describe("generateMap exits (spec 0009)", () => {
+  const exitsOf = (map: Day1Map): { pos: TilePos; tile: ExitTile }[] =>
+    allTiles(map).flatMap(({ pos, tile }) =>
+      tile.kind === "exit" ? [{ pos, tile }] : [],
+    );
+
   test("every map has exactly 2 ExitTile cells", () => {
     for (let s = 1; s <= 50; s++) {
       const map = generateMap(createRng(s));
-      let count = 0;
-      for (const row of map.tiles) {
-        for (const tile of row) if (tile.kind === "exit") count++;
-      }
-      expect(count).toBe(2);
+      expect(exitsOf(map)).toHaveLength(2);
     }
   });
 
   test("the two exits have distinct types (one stairwell, one fire-escape)", () => {
     for (let s = 1; s <= 50; s++) {
       const map = generateMap(createRng(s));
-      const types: string[] = [];
-      for (const row of map.tiles) {
-        for (const tile of row) {
-          if (tile.kind === "exit") types.push(tile.exitType);
-        }
-      }
+      const types = exitsOf(map).map(({ tile }) => tile.exitType);
       expect(types.length).toBe(2);
       expect(new Set(types)).toEqual(new Set(["stairwell", "fire-escape"]));
     }
@@ -358,14 +319,11 @@ describe("generateMap exits (spec 0009)", () => {
   test("fire-escape is gated by athletic; stairwell is ungated", () => {
     for (let s = 1; s <= 30; s++) {
       const map = generateMap(createRng(s));
-      for (const row of map.tiles) {
-        for (const tile of row) {
-          if (tile.kind !== "exit") continue;
-          if (tile.exitType === "fire-escape") {
-            expect(tile.traitGate).toBe("athletic");
-          } else {
-            expect(tile.traitGate).toBeNull();
-          }
+      for (const { tile } of exitsOf(map)) {
+        if (tile.exitType === "fire-escape") {
+          expect(tile.traitGate).toBe("athletic");
+        } else {
+          expect(tile.traitGate).toBeNull();
         }
       }
     }
@@ -383,24 +341,6 @@ describe("generateMap exits (spec 0009)", () => {
   test("same seed produces the same exit positions and types", () => {
     const a = generateMap(createRng(1234));
     const b = generateMap(createRng(1234));
-    const exitsOf = (
-      m: typeof a,
-    ): Array<{
-      col: number;
-      row: number;
-      type: string;
-    }> => {
-      const result: Array<{ col: number; row: number; type: string }> = [];
-      for (let r = 0; r < m.height; r++) {
-        for (let c = 0; c < m.width; c++) {
-          const t = m.tiles[r][c];
-          if (t.kind === "exit") {
-            result.push({ col: c, row: r, type: t.exitType });
-          }
-        }
-      }
-      return result;
-    };
     expect(exitsOf(a)).toEqual(exitsOf(b));
   });
 
@@ -411,13 +351,8 @@ describe("generateMap exits (spec 0009)", () => {
     const seen = new Set<string>();
     for (let s = 1; s <= 30; s++) {
       const m = generateMap(createRng(s));
-      for (let r = 0; r < m.height; r++) {
-        for (let c = 0; c < m.width; c++) {
-          const t = m.tiles[r][c];
-          if (t.kind === "exit") {
-            seen.add(`${c},${r},${t.exitType}`);
-          }
-        }
+      for (const { pos, tile } of exitsOf(m)) {
+        seen.add(`${pos.col},${pos.row},${tile.exitType}`);
       }
     }
     expect(seen.size).toBeGreaterThan(2);
@@ -449,9 +384,7 @@ describe("generateMap items (spec 0010)", () => {
         expect(item.position.col).toBeLessThan(map.width);
         expect(item.position.row).toBeGreaterThanOrEqual(0);
         expect(item.position.row).toBeLessThan(map.height);
-        expect(map.tiles[item.position.row][item.position.col].kind).toBe(
-          "floor",
-        );
+        expect(tileAt(map, item.position)?.kind).toBe("floor");
       }
     }
   });

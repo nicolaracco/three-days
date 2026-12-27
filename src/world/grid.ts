@@ -24,6 +24,10 @@ export interface GridConfig {
   tileSize: number;
 }
 
+export function isSameTile(a: TilePos, b: TilePos): boolean {
+  return a.col === b.col && a.row === b.row;
+}
+
 /** Top-left pixel of the given tile in scene-space coordinates. */
 export function tileToPixel(tile: TilePos, cfg: GridConfig): PixelPos {
   return {
@@ -60,29 +64,4 @@ export function isInMapArea(
     localY >= 0 &&
     localY < bounds.height * cfg.tileSize
   );
-}
-
-/**
- * All tiles within Manhattan range of `from`, clipped to map bounds.
- *
- * Pure geometry: does not consider walls, occupants, or AP costs. For
- * gameplay-aware reachability use `movement.reachableTiles`.
- */
-export function tilesInRange(
-  from: TilePos,
-  range: number,
-  bounds: { width: number; height: number },
-): TilePos[] {
-  const result: TilePos[] = [];
-  for (let dRow = -range; dRow <= range; dRow++) {
-    const remaining = range - Math.abs(dRow);
-    for (let dCol = -remaining; dCol <= remaining; dCol++) {
-      const col = from.col + dCol;
-      const row = from.row + dRow;
-      if (col < 0 || col >= bounds.width || row < 0 || row >= bounds.height)
-        continue;
-      result.push({ col, row });
-    }
-  }
-  return result;
 }

@@ -21,17 +21,18 @@
 
 import balance from "../data/balance.json";
 import { type Enemy, loadDay1Enemies } from "../world/enemy";
-import type { TilePos } from "../world/grid";
+import { type TilePos, isSameTile } from "../world/grid";
 import type { Inventory, Item } from "../world/item";
 import {
   type Day1Map,
   type Day2MapKey,
   type ExitType,
+  isGateClosed,
   loadDay2Map,
 } from "../world/map";
-import { bfs } from "../world/pathfind";
 import { generateMap } from "../procgen/procgen";
 import { createRng, type Rng } from "../world/rng";
+import { type TileTest, reachedTiles, shortestPath } from "../world/search";
 import type { TraitId } from "../world/trait";
 import type { CarriedWeaponId } from "../world/weapon";
 
@@ -106,7 +107,11 @@ export interface RunState {
 }
 
 /** Why a move is refused. */
-export type MoveRefusal = "insufficient-ap" | "off-map" | "gated" | "run-ended";
+export type MoveRefusal =
+  | "insufficient-ap"
+  | "unreachable"
+  | "gated"
+  | "run-ended";
 
 /**
  * Tagged-union result for `planMove`. `path` is as in `CommitMoveResult`;
@@ -119,7 +124,7 @@ export type PlanMoveResult =
 /**
  * Tagged-union result for `commitMove`. Pure functional error handling.
  *
- * On success, `path` is the BFS-shortest tile sequence from the
+ * On success, `path` is a shortest tile sequence from the
  * protagonist's pre-move position to `target`, inclusive of both
  * endpoints.
  */
@@ -285,62 +290,62 @@ function assignSpawnSlots(
 }
 
 /**
- * The set of tiles currently occupied by enemies — used as `blocked` input
- * to movement / pathfinding. Convenience helper to keep callers from
- * recomputing this everywhere.
+ * The tiles the protagonist cannot enter, besides walls: enemies and closed
+ * trait gates.
  */
-export function enemyTiles(state: RunState): TilePos[] {
-  return state.enemies.map((e) => e.position);
+function closedToProtagonist(state: RunState): TileTest {
+  return (pos) =>
+    isGateClosed(state.map, pos, state.traits) ||
+    state.enemies.some((e) => isSameTile(e.position, pos));
 }
 
 /**
  * Decide whether the protagonist can move to `target`, and by which path,
- * without moving them. The scene uses it to mark, describe and stage only
- * the moves `commitMove` will accept.
+ * without moving them. The scene uses it to describe and stage only the moves
+ * `commitMove` will accept.
  *
- * Enemy tiles are treated as blocked. Cost is BFS path length, so a
- * detour around an enemy correctly bills more AP than the Manhattan
- * straight line would suggest.
+ * The path goes around enemies and closed trait gates, and the cost is that
+ * of the path. A closed exit has its own refusal, so that the player learns
+ * what the gate asks for.
  */
 export function planMove(state: RunState, target: TilePos): PlanMoveResult {
   if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
-  const blocked = enemyTiles(state);
-  // Off-map?
-  if (
-    target.col < 0 ||
-    target.col >= state.map.width ||
-    target.row < 0 ||
-    target.row >= state.map.height
-  ) {
-    return { ok: false, reason: "off-map" };
+  if (isGateClosed(state.map, target, state.traits)) {
+    return { ok: false, reason: "gated" };
   }
-  // Target on an enemy or otherwise blocked?
-  if (blocked.some((b) => b.col === target.col && b.row === target.row)) {
-    return { ok: false, reason: "off-map" };
-  }
-  // Path exists?
-  const path = bfs(state.protagonist.position, target, state.map, blocked);
-  if (path === null) {
-    return { ok: false, reason: "off-map" };
-  }
+  const path = shortestPath(
+    state.map,
+    state.protagonist.position,
+    closedToProtagonist(state),
+    (pos) => isSameTile(pos, target),
+  );
+  if (path === null) return { ok: false, reason: "unreachable" };
   const cost = (path.length - 1) * balance.MOVE_COST_PER_TILE;
   if (cost > state.protagonist.currentAP) {
     return { ok: false, reason: "insufficient-ap" };
   }
-  // Spec 0013: Athletic-gated exits reject moves whose path crosses
-  // (or ends on) a fire-escape tile when the trait isn't active.
-  // Walls have already filtered the BFS; only exit tiles can carry a
-  // gate. Check every tile along the path, not just the destination,
-  // so the player can't sneak through a gate by overshooting.
-  if (!state.traits.includes("athletic")) {
-    for (const t of path) {
-      const tile = state.map.tiles[t.row]?.[t.col];
-      if (tile && tile.kind === "exit" && tile.traitGate === "athletic") {
-        return { ok: false, reason: "gated" };
-      }
-    }
-  }
   return { ok: true, path, cost };
+}
+
+/** A tile the protagonist can move to now, and the AP the move spends. */
+export interface ReachableTile {
+  pos: TilePos;
+  cost: number;
+}
+
+/**
+ * Every tile `planMove` accepts, except the protagonist's own, where there is
+ * nowhere to go. One search finds them all.
+ */
+export function reachableTiles(state: RunState): ReachableTile[] {
+  if (state.runEnd !== null) return [];
+  const { position, currentAP } = state.protagonist;
+  return reachedTiles(state.map, position, closedToProtagonist(state))
+    .map(({ pos, distance }) => ({
+      pos,
+      cost: distance * balance.MOVE_COST_PER_TILE,
+    }))
+    .filter(({ cost }) => cost > 0 && cost <= currentAP);
 }
 
 /** AP cost of moving to `target`, or null when it is not reachable. */
@@ -352,7 +357,7 @@ export function moveCost(state: RunState, target: TilePos): number | null {
 
 /**
  * Move the protagonist to `target`, deducting AP. Returns a new state on
- * success along with the BFS path the protagonist traversed; the input
+ * success along with the path the protagonist traversed; the input
  * state is left unchanged. Returns `planMove`'s refusal on failure.
  */
 export function commitMove(state: RunState, target: TilePos): CommitMoveResult {

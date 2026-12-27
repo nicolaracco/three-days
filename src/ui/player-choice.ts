@@ -7,7 +7,7 @@
 
 import type { Consequence } from "../systems/consequences";
 import { type RunState, moveCost } from "../systems/run-state";
-import type { TilePos } from "../world/grid";
+import { type TilePos, isSameTile } from "../world/grid";
 import type { CarriedWeaponId } from "../world/weapon";
 import {
   type ActionId,
@@ -174,8 +174,4 @@ function selectOrConfirm(
     choice: { selection, staged: action, refusedAction: null },
     request: null,
   };
-}
-
-function isSameTile(a: TilePos, b: TilePos): boolean {
-  return a.col === b.col && a.row === b.row;
 }

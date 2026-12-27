@@ -5,68 +5,39 @@ import {
   hitChance,
   hitChanceProbability,
 } from "./cover";
-import { type Day1Map, loadDay2Map } from "../world/map";
+import { loadDay2Map } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import { openTilePairs } from "../world/open-tile-pairs";
-
-const allFloor = (
-  width: number,
-  height: number,
-  coverTiles: { col: number; row: number }[] = [],
-): Day1Map => ({
-  width,
-  height,
-  start: { col: 0, row: 0 },
-  tiles: Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => ({ kind: "floor" }) as const),
-  ),
-  spawnSlots: [],
-  itemsOnMap: [],
-  coverTiles,
-});
 
 describe("coverBetween", () => {
   test("returns 'none' for same tile", () => {
-    const map = allFloor(5, 5, [{ col: 2, row: 2 }]);
-    expect(coverBetween({ col: 2, row: 2 }, { col: 2, row: 2 }, map)).toBe(
+    const map = mapFromDrawing("c");
+    expect(coverBetween({ col: 0, row: 0 }, { col: 0, row: 0 }, map)).toBe(
       "none",
     );
   });
 
-  test("returns 'none' for adjacent tiles regardless of cover (no in-between)", () => {
-    const map = allFloor(5, 5, [
-      { col: 1, row: 1 },
-      { col: 2, row: 1 },
-    ]);
-    expect(coverBetween({ col: 1, row: 1 }, { col: 2, row: 1 }, map)).toBe(
-      "none",
-    );
-  });
-
-  test("returns 'full' when a cover tile sits on the line between from and to", () => {
-    const map = allFloor(7, 3, [{ col: 3, row: 1 }]);
-    expect(coverBetween({ col: 0, row: 1 }, { col: 6, row: 1 }, map)).toBe(
-      "full",
-    );
-  });
-
-  test("excludes endpoints — a cover tile AT from or to does not count", () => {
-    const map = allFloor(5, 3, [{ col: 4, row: 1 }]);
-    expect(coverBetween({ col: 0, row: 1 }, { col: 4, row: 1 }, map)).toBe(
-      "none",
-    );
+  test.each([
+    ["adjacent tiles, regardless of cover (no in-between)", "cc", "none"],
+    ["a cover tile between from and to", "...c...", "full"],
+    ["a cover tile AT from or to (endpoints are excluded)", "c...c", "none"],
+    ["no cover tiles", ".......", "none"],
+  ] as const)("%s: %s is '%s'", (_, drawing, cover) => {
+    const map = mapFromDrawing(drawing);
+    const end = { col: map.width - 1, row: 0 };
+    expect(coverBetween({ col: 0, row: 0 }, end, map)).toBe(cover);
   });
 
   test("returns 'full' on diagonal lines too", () => {
-    const map = allFloor(5, 5, [{ col: 2, row: 2 }]);
+    const map = mapFromDrawing(`
+      .....
+      .....
+      ..c..
+      .....
+      .....
+    `);
     expect(coverBetween({ col: 0, row: 0 }, { col: 4, row: 4 }, map)).toBe(
       "full",
-    );
-  });
-
-  test("returns 'none' when no cover tiles are authored", () => {
-    const map = allFloor(7, 3);
-    expect(coverBetween({ col: 0, row: 1 }, { col: 6, row: 1 }, map)).toBe(
-      "none",
     );
   });
 });

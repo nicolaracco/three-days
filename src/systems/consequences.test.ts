@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
-import { type Tile, loadDay1Map } from "../world/map";
+import { type Day1Map, loadDay1Map } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
+import type { TraitId } from "../world/trait";
 import {
   type Action,
   type Consequence,
@@ -16,31 +18,23 @@ const ABOVE: TilePos = { col: 5, row: 6 };
 const TWO_ABOVE: TilePos = { col: 5, row: 5 };
 const THREE_ABOVE: TilePos = { col: 5, row: 4 };
 
-const STAIRWELL: Tile = {
-  kind: "exit",
-  exitType: "stairwell",
-  traitGate: null,
-};
-
 /** Everything the protagonist can do is possible, unless `protagonist` says otherwise. */
 function run(
   options: {
     enemies?: Enemy[];
     protagonist?: Partial<RunState["protagonist"]>;
     items?: RunState["itemsOnMap"];
-    /** Tiles that are not floor. */
-    tiles?: [TilePos, Tile][];
+    traits?: TraitId[];
+    /** The static map unless a test draws its own. */
+    map?: Day1Map;
   } = {},
 ): RunState {
-  const map = loadDay1Map();
-  for (const [pos, tile] of options.tiles ?? []) {
-    map.tiles[pos.row][pos.col] = tile;
-  }
   const state = createRunStateFromMap({
     seed: 1,
-    map,
+    map: options.map ?? loadDay1Map(),
     enemies: options.enemies ?? [],
     itemsOnMap: options.items,
+    traits: options.traits,
   });
   return {
     ...state,
@@ -69,6 +63,14 @@ function alien(position: TilePos, overrides: Partial<Enemy> = {}): Enemy {
     isCommander: false,
     ...overrides,
   };
+}
+
+function rangedAlien(position: TilePos, overrides: Partial<Enemy> = {}): Enemy {
+  return alien(position, {
+    kind: "ranged",
+    weaponId: "alien-pistol",
+    ...overrides,
+  });
 }
 
 /** The consequences of an action that is not refused. */
@@ -130,31 +132,33 @@ describe("a move", () => {
   });
 
   test.each([
-    ["stairwell", "lobby"],
-    ["fire-escape", "rooftop"],
-  ] as const)("onto the %s ends on Day 2, in the %s", (exitType, mapKey) => {
-    const state = run({
-      tiles: [[TWO_ABOVE, { kind: "exit", exitType, traitGate: null }]],
-    });
-    const consequences = consequencesOf(state, {
-      kind: "move",
-      pos: TWO_ABOVE,
-    });
-    expect(kinds(consequences)).toEqual(["step", "step", "exit"]);
-    // The last tile is still seen on Day 1.
-    expect(consequences[1].state).toMatchObject({ currentDay: 1 });
-    expect(consequences[2]).toMatchObject({
-      exitType,
-      state: { currentDay: 2, day2MapKey: mapKey, turn: 1, runEnd: null },
-    });
-  });
+    ["stairwell", "lobby", "@.S"],
+    ["fire-escape", "rooftop", "@.F"],
+  ] as const)(
+    "onto the %s ends on Day 2, in the %s",
+    (exitType, mapKey, drawing) => {
+      const state = run({ map: mapFromDrawing(drawing), traits: ["athletic"] });
+      const consequences = consequencesOf(state, {
+        kind: "move",
+        pos: { col: 2, row: 0 },
+      });
+      expect(kinds(consequences)).toEqual(["step", "step", "exit"]);
+      // The last tile is still seen on Day 1.
+      expect(consequences[1].state).toMatchObject({ currentDay: 1 });
+      expect(consequences[2]).toMatchObject({
+        exitType,
+        state: { currentDay: 2, day2MapKey: mapKey, turn: 1, runEnd: null },
+      });
+    },
+  );
 
   test("collects an item on an exit first, and keeps it on Day 2", () => {
+    const exit = { col: 1, row: 0 };
     const state = run({
-      tiles: [[ABOVE, STAIRWELL]],
-      items: [{ kind: "medkit", position: ABOVE }],
+      map: mapFromDrawing("@S"),
+      items: [{ kind: "medkit", position: exit }],
     });
-    const consequences = consequencesOf(state, { kind: "move", pos: ABOVE });
+    const consequences = consequencesOf(state, { kind: "move", pos: exit });
     expect(kinds(consequences)).toEqual(["step", "pickup", "exit"]);
     expect(consequences[2].state).toMatchObject({
       currentDay: 2,
@@ -163,14 +167,13 @@ describe("a move", () => {
   });
 
   test("that only crosses an exit continues on Day 1", () => {
-    const consequences = consequencesOf(run({ tiles: [[ABOVE, STAIRWELL]] }), {
-      kind: "move",
-      pos: TWO_ABOVE,
-    });
+    const beyond = { col: 2, row: 0 };
+    const state = run({ map: mapFromDrawing("@S.") });
+    const consequences = consequencesOf(state, { kind: "move", pos: beyond });
     expect(kinds(consequences)).toEqual(["step", "step"]);
     expect(consequences[1].state).toMatchObject({
       currentDay: 1,
-      protagonist: { position: TWO_ABOVE },
+      protagonist: { position: beyond },
     });
   });
 });
@@ -382,10 +385,7 @@ describe("the end of the player turn", () => {
       enemies: [
         alien({ col: 5, row: 4 }, { id: "melee" }),
         // Nothing in the way: a probable shot, and this roll hits.
-        alien(
-          { col: 0, row: 7 },
-          { id: "ranged", kind: "ranged", weaponId: "alien-pistol" },
-        ),
+        rangedAlien({ col: 0, row: 7 }, { id: "ranged" }),
       ],
       protagonist: { currentHP: 6 },
     });
@@ -448,16 +448,130 @@ describe("the end of the player turn", () => {
   });
 
   test("an enemy that can do nothing adds nothing", () => {
-    const corner = { col: 0, row: 0 };
-    const wall: Tile = { kind: "wall" };
     const state = run({
-      enemies: [alien(corner)],
-      tiles: [
-        [{ col: 1, row: 0 }, wall],
-        [{ col: 0, row: 1 }, wall],
-      ],
+      enemies: [alien({ col: 0, row: 0 })],
+      map: mapFromDrawing(`
+        .#.
+        #..
+        ..@
+      `),
     });
     expect(kinds(endOf(state))).toEqual(["enemy-turn", "player-turn"]);
+  });
+
+  // The short way to the protagonist, and to a shot, is on the right.
+  const AROUND_A_WALL = mapFromDrawing(`
+    ...@.
+    .###.
+    .....
+  `);
+  const BELOW_THE_WALL: TilePos = { col: 3, row: 2 };
+
+  /** Where each step of the enemy turn leads. */
+  const stepsIn = (consequences: Consequence[]) =>
+    consequences.flatMap((c) => (c.kind === "step" ? [c.to] : []));
+
+  test("a ranged alien without a shot takes the shortest way to one", () => {
+    const enemy = rangedAlien(BELOW_THE_WALL, { maxAP: 2 });
+    const state = run({ enemies: [enemy], map: AROUND_A_WALL });
+    expect(stepsIn(endOf(state))).toEqual([
+      { col: 4, row: 2 },
+      { col: 4, row: 1 },
+    ]);
+  });
+
+  test("a ranged alien goes for a shot even away from the protagonist", () => {
+    const state = run({
+      enemies: [rangedAlien({ col: 3, row: 1 }, { maxAP: 1 })],
+      map: mapFromDrawing(`
+        @##.
+        ....
+        ....
+      `),
+    });
+    expect(stepsIn(endOf(state))).toEqual([{ col: 3, row: 2 }]);
+  });
+
+  test("a ranged alien next to the protagonist still moves after its shot", () => {
+    const state = run({
+      enemies: [rangedAlien({ col: 0, row: 1 })],
+      map: mapFromDrawing(`
+        @
+        .
+        .
+      `),
+      protagonist: { currentHP: 6 },
+    });
+    expect(kinds(endOf(state))).toEqual([
+      "enemy-turn",
+      "attack",
+      "step",
+      "player-turn",
+    ]);
+  });
+
+  test("a ranged alien does not walk through the protagonist", () => {
+    const state = run({
+      enemies: [rangedAlien({ col: 0, row: 0 })],
+      map: mapFromDrawing(".@..."),
+      protagonist: { currentHP: 6 },
+    });
+    // The AP left after the shot would be enough for a step.
+    expect(kinds(endOf(state))).toEqual([
+      "enemy-turn",
+      "attack",
+      "player-turn",
+    ]);
+  });
+
+  describe.each([
+    ["melee", alien],
+    ["ranged", rangedAlien],
+  ])("a %s alien", (_, enemyAt) => {
+    test("goes around another enemy", () => {
+      const state = run({
+        enemies: [
+          enemyAt(BELOW_THE_WALL, { maxAP: 2 }),
+          alien({ col: 4, row: 2 }, { id: "in the way", stunnedTurns: 1 }),
+        ],
+        map: AROUND_A_WALL,
+      });
+      expect(stepsIn(endOf(state))).toEqual([
+        { col: 2, row: 2 },
+        { col: 1, row: 2 },
+      ]);
+    });
+
+    test("stays where it is when another enemy closes the only way", () => {
+      const state = run({
+        enemies: [
+          enemyAt({ col: 2, row: 0 }),
+          alien({ col: 2, row: 1 }, { id: "in the way", stunnedTurns: 1 }),
+        ],
+        map: mapFromDrawing(`
+          @#.
+          .#.
+          ...
+        `),
+      });
+      expect(stepsIn(endOf(state))).toEqual([]);
+    });
+
+    test("crosses a fire escape that is closed to the protagonist", () => {
+      const state = run({
+        enemies: [enemyAt({ col: 2, row: 0 })],
+        map: mapFromDrawing(`
+          @#.
+          .#F
+          ...
+        `),
+      });
+      expect(stepsIn(endOf(state))).toEqual([
+        { col: 2, row: 1 },
+        { col: 2, row: 2 },
+        { col: 1, row: 2 },
+      ]);
+    });
   });
 
   // Adjacent: would attack. Three tiles away: would move.

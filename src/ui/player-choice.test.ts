@@ -6,8 +6,9 @@ import {
   createRunStateFromMap,
 } from "../systems/run-state";
 import type { Enemy } from "../world/enemy";
-import type { TilePos } from "../world/grid";
-import { type Tile, loadDay1Map } from "../world/map";
+import { type TilePos, isSameTile } from "../world/grid";
+import { allTiles, loadDay1Map } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import type { CarriedWeaponId } from "../world/weapon";
 import {
   DEFAULT_CHOICE,
@@ -274,11 +275,20 @@ describe("taps on the panel", () => {
 });
 
 describe("a tap on the map stages an action exactly when it can be carried out", () => {
-  const GATED: Tile = {
-    kind: "exit",
-    exitType: "fire-escape",
-    traitGate: "athletic",
-  };
+  const MAP = mapFromDrawing(`
+    ...........
+    ...........
+    ...........
+    ...........
+    ...........
+    ...........
+    ...........
+    ...F.@..#..
+    ...........
+    ...........
+    ...........
+    ...........
+  `);
 
   /** Two aliens in reach, one behind a wall, and a gated exit. */
   function crowded(protagonist: Partial<RunState["protagonist"]>): RunState {
@@ -290,10 +300,7 @@ describe("a tap on the map stages an action exactly when it can be carried out",
       ],
       protagonist,
     );
-    const tiles = state.map.tiles.map((row) => row.slice());
-    tiles[7][8] = { kind: "wall" };
-    tiles[7][3] = GATED;
-    return { ...state, map: { ...state.map, tiles } };
+    return { ...state, map: MAP };
   }
 
   test.each([
@@ -304,21 +311,14 @@ describe("a tap on the map stages an action exactly when it can be carried out",
     { weaponInHand: "improvised-melee", currentAP: 0 },
   ] as const)("%j", (protagonist) => {
     const state = crowded(protagonist);
-    for (let row = 0; row < state.map.height; row++) {
-      for (let col = 0; col < state.map.width; col++) {
-        const pos = { col, row };
-        const enemy = state.enemies.find(
-          (e) => e.position.col === col && e.position.row === row,
-        );
-        const { ok } = carryOut(
-          state,
-          enemy
-            ? { kind: "attack", targetId: enemy.id }
-            : { kind: "move", pos },
-        );
-        const { staged } = tapAll(state, on(pos)).choice;
-        expect({ pos, staged: staged !== null }).toEqual({ pos, staged: ok });
-      }
+    for (const { pos } of allTiles(state.map)) {
+      const enemy = state.enemies.find((e) => isSameTile(e.position, pos));
+      const { ok } = carryOut(
+        state,
+        enemy ? { kind: "attack", targetId: enemy.id } : { kind: "move", pos },
+      );
+      const { staged } = tapAll(state, on(pos)).choice;
+      expect({ pos, staged: staged !== null }).toEqual({ pos, staged: ok });
     }
   });
 });

@@ -47,3 +47,5 @@ The chosen tile size lives in `data/balance.json` as a single constant (`TILE_SI
 - `RunScene` multiplies by `TILE_SIZE` in two places to get the map's size in pixels for camera placement. That measures a length and does not convert a position. New position math still goes through `world/grid.ts`.
 
 **2026-12-26:** `RunScene` no longer multiplies by `TILE_SIZE`. `ui/map-view.ts` places the map and gets its size in pixels through `tileToPixel`, so only `world/grid.ts` multiplies by the tile size.
+
+**2026-12-27:** `tilesInRange` is gone. The search in `world/search.ts` finds the tiles within reach ([spec 0022](../specs/0022-map-questions-and-search.md)).

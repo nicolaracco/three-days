@@ -3,6 +3,7 @@ import balance from "../data/balance.json";
 import { type AttackParams, attackResult, commitAttack } from "./combat";
 import { loadDay1Enemies } from "../world/enemy";
 import { loadDay1Map } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import { advanceTurn, createRunStateFromMap, type RunState } from "./run-state";
 
 /**
@@ -224,10 +225,8 @@ describe("ranged attacks (spec 0012)", () => {
 
   test("ranged attack rejects with 'no-line-of-sight' when a wall blocks", () => {
     const base = advanceTurn(rangedFixture());
-    // Drop a wall between protagonist (0,0) and alien (5,0) on the line.
-    const tiles = base.map.tiles.map((row) => row.slice());
-    tiles[0][3] = { kind: "wall" };
-    const state: RunState = { ...base, map: { ...base.map, tiles } };
+    // A wall between protagonist (0,0) and alien (5,0) on the line.
+    const state: RunState = { ...base, map: mapFromDrawing("@..#..") };
     const result = attackResult(state, {
       attackerSide: "enemy",
       attackerId: "alien-1",
@@ -388,7 +387,6 @@ describe("commitAttack hit-chance roll path (spec 0014)", () => {
     const ranged = onEnemyTurn.enemies[0];
     // Cover tile sits between attacker and protagonist; Manhattan
     // distance > 4 so level is 'unlikely' (probability 0.25).
-    const tiles = onEnemyTurn.map.tiles.map((row) => row.slice());
     const coverTiles = [{ col: 5, row: 5 }];
     const state: RunState = {
       ...onEnemyTurn,
@@ -409,7 +407,7 @@ describe("commitAttack hit-chance roll path (spec 0014)", () => {
             }
           : e,
       ),
-      map: { ...onEnemyTurn.map, tiles, coverTiles },
+      map: { ...onEnemyTurn.map, coverTiles },
     };
     const result = commitAttack(state, {
       attackerSide: "enemy",
@@ -506,7 +504,6 @@ describe("Player pistol attacks (spec 0015)", () => {
   test("a miss still spends ammo and AP", () => {
     // Force a miss tier by interposing a cover tile + long range.
     const base = pistolFixture();
-    const tiles = base.map.tiles.map((row) => row.slice());
     const state: RunState = {
       ...base,
       protagonist: {
@@ -517,7 +514,6 @@ describe("Player pistol attacks (spec 0015)", () => {
       rngState: MISS_RNG_STATE,
       map: {
         ...base.map,
-        tiles,
         coverTiles: [{ col: 3, row: 11 }],
       },
     };
