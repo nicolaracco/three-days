@@ -31,6 +31,7 @@ import {
   isWalkable,
 } from "../world/map";
 import type { Rng } from "../world/rng";
+import { reachedTiles } from "../world/search";
 
 const RETRY_CAP = 10;
 
@@ -404,35 +405,10 @@ function liftToMapTile(t: ChunkTile): Tile {
 }
 
 /**
- * BFS from `from` over 4-connected walkable tiles (floor + exit).
- * Returns `true` iff every walkable tile in the map is reachable from
- * `from`. Spec 0009: exits are walkable.
+ * Returns `true` iff every walkable tile in the map is reachable from `from`.
+ * Exits are walkable (spec 0009), and trait gates are ignored.
  */
 export function isFullyConnected(map: Day1Map, from: TilePos): boolean {
-  const totalWalkable = allTiles(map).filter(({ pos }) =>
-    isWalkable(map, pos),
-  ).length;
-  if (totalWalkable === 0) return true;
-
-  const visited = new Set<string>();
-  const queue: TilePos[] = [];
-
-  const push = (p: TilePos): void => {
-    if (!isWalkable(map, p)) return;
-    const key = `${p.col},${p.row}`;
-    if (visited.has(key)) return;
-    visited.add(key);
-    queue.push(p);
-  };
-
-  push(from);
-  while (queue.length > 0) {
-    const cur = queue.shift() as TilePos;
-    push({ col: cur.col + 1, row: cur.row });
-    push({ col: cur.col - 1, row: cur.row });
-    push({ col: cur.col, row: cur.row + 1 });
-    push({ col: cur.col, row: cur.row - 1 });
-  }
-
-  return visited.size === totalWalkable;
+  const walkable = allTiles(map).filter(({ pos }) => isWalkable(map, pos));
+  return reachedTiles(map, from, () => false).length === walkable.length;
 }

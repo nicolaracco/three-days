@@ -65,6 +65,14 @@ function alien(position: TilePos, overrides: Partial<Enemy> = {}): Enemy {
   };
 }
 
+function rangedAlien(position: TilePos, overrides: Partial<Enemy> = {}): Enemy {
+  return alien(position, {
+    kind: "ranged",
+    weaponId: "alien-pistol",
+    ...overrides,
+  });
+}
+
 /** The consequences of an action that is not refused. */
 function consequencesOf(state: RunState, action: Action): Consequence[] {
   const result = carryOut(state, action);
@@ -377,10 +385,7 @@ describe("the end of the player turn", () => {
       enemies: [
         alien({ col: 5, row: 4 }, { id: "melee" }),
         // Nothing in the way: a probable shot, and this roll hits.
-        alien(
-          { col: 0, row: 7 },
-          { id: "ranged", kind: "ranged", weaponId: "alien-pistol" },
-        ),
+        rangedAlien({ col: 0, row: 7 }, { id: "ranged" }),
       ],
       protagonist: { currentHP: 6 },
     });
@@ -452,6 +457,121 @@ describe("the end of the player turn", () => {
       `),
     });
     expect(kinds(endOf(state))).toEqual(["enemy-turn", "player-turn"]);
+  });
+
+  // The short way to the protagonist, and to a shot, is on the right.
+  const AROUND_A_WALL = mapFromDrawing(`
+    ...@.
+    .###.
+    .....
+  `);
+  const BELOW_THE_WALL: TilePos = { col: 3, row: 2 };
+
+  /** Where each step of the enemy turn leads. */
+  const stepsIn = (consequences: Consequence[]) =>
+    consequences.flatMap((c) => (c.kind === "step" ? [c.to] : []));
+
+  test("a ranged alien without a shot takes the shortest way to one", () => {
+    const enemy = rangedAlien(BELOW_THE_WALL, { maxAP: 2 });
+    const state = run({ enemies: [enemy], map: AROUND_A_WALL });
+    expect(stepsIn(endOf(state))).toEqual([
+      { col: 4, row: 2 },
+      { col: 4, row: 1 },
+    ]);
+  });
+
+  test("a ranged alien goes for a shot even away from the protagonist", () => {
+    const state = run({
+      enemies: [rangedAlien({ col: 3, row: 1 }, { maxAP: 1 })],
+      map: mapFromDrawing(`
+        @##.
+        ....
+        ....
+      `),
+    });
+    expect(stepsIn(endOf(state))).toEqual([{ col: 3, row: 2 }]);
+  });
+
+  test("a ranged alien next to the protagonist still moves after its shot", () => {
+    const state = run({
+      enemies: [rangedAlien({ col: 0, row: 1 })],
+      map: mapFromDrawing(`
+        @
+        .
+        .
+      `),
+      protagonist: { currentHP: 6 },
+    });
+    expect(kinds(endOf(state))).toEqual([
+      "enemy-turn",
+      "attack",
+      "step",
+      "player-turn",
+    ]);
+  });
+
+  test("a ranged alien does not walk through the protagonist", () => {
+    const state = run({
+      enemies: [rangedAlien({ col: 0, row: 0 })],
+      map: mapFromDrawing(".@..."),
+      protagonist: { currentHP: 6 },
+    });
+    // The AP left after the shot would be enough for a step.
+    expect(kinds(endOf(state))).toEqual([
+      "enemy-turn",
+      "attack",
+      "player-turn",
+    ]);
+  });
+
+  describe.each([
+    ["melee", alien],
+    ["ranged", rangedAlien],
+  ])("a %s alien", (_, enemyAt) => {
+    test("goes around another enemy", () => {
+      const state = run({
+        enemies: [
+          enemyAt(BELOW_THE_WALL, { maxAP: 2 }),
+          alien({ col: 4, row: 2 }, { id: "in the way", stunnedTurns: 1 }),
+        ],
+        map: AROUND_A_WALL,
+      });
+      expect(stepsIn(endOf(state))).toEqual([
+        { col: 2, row: 2 },
+        { col: 1, row: 2 },
+      ]);
+    });
+
+    test("stays where it is when another enemy closes the only way", () => {
+      const state = run({
+        enemies: [
+          enemyAt({ col: 2, row: 0 }),
+          alien({ col: 2, row: 1 }, { id: "in the way", stunnedTurns: 1 }),
+        ],
+        map: mapFromDrawing(`
+          @#.
+          .#.
+          ...
+        `),
+      });
+      expect(stepsIn(endOf(state))).toEqual([]);
+    });
+
+    test("crosses a fire escape that is closed to the protagonist", () => {
+      const state = run({
+        enemies: [enemyAt({ col: 2, row: 0 })],
+        map: mapFromDrawing(`
+          @#.
+          .#F
+          ...
+        `),
+      });
+      expect(stepsIn(endOf(state))).toEqual([
+        { col: 2, row: 1 },
+        { col: 2, row: 2 },
+        { col: 1, row: 2 },
+      ]);
+    });
   });
 
   // Adjacent: would attack. Three tiles away: would move.

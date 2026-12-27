@@ -21,7 +21,7 @@
 
 import balance from "../data/balance.json";
 import { type Enemy, loadDay1Enemies } from "../world/enemy";
-import type { TilePos } from "../world/grid";
+import { type TilePos, isSameTile } from "../world/grid";
 import type { Inventory, Item } from "../world/item";
 import {
   type Day1Map,
@@ -124,7 +124,7 @@ export type PlanMoveResult =
 /**
  * Tagged-union result for `commitMove`. Pure functional error handling.
  *
- * On success, `path` is the BFS-shortest tile sequence from the
+ * On success, `path` is a shortest tile sequence from the
  * protagonist's pre-move position to `target`, inclusive of both
  * endpoints.
  */
@@ -299,10 +299,6 @@ function closedToProtagonist(state: RunState): TileTest {
     state.enemies.some((e) => isSameTile(e.position, pos));
 }
 
-function isSameTile(a: TilePos, b: TilePos): boolean {
-  return a.col === b.col && a.row === b.row;
-}
-
 /**
  * Decide whether the protagonist can move to `target`, and by which path,
  * without moving them. The scene uses it to describe and stage only the moves
@@ -361,7 +357,7 @@ export function moveCost(state: RunState, target: TilePos): number | null {
 
 /**
  * Move the protagonist to `target`, deducting AP. Returns a new state on
- * success along with the BFS path the protagonist traversed; the input
+ * success along with the path the protagonist traversed; the input
  * state is left unchanged. Returns `planMove`'s refusal on failure.
  */
 export function commitMove(state: RunState, target: TilePos): CommitMoveResult {

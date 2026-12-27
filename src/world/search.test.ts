@@ -28,6 +28,7 @@ describe("shortestPath", () => {
       at(2, 0),
     ]);
   });
+
   test("takes the first of up, right, down, left when several are as short", () => {
     const paths = [at(2, 0), at(2, 2), at(0, 2), at(0, 0)].map((goal) =>
       shortestPath(ROOM, at(1, 1), NOTHING, on(goal)),

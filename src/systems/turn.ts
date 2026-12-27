@@ -1,8 +1,8 @@
 /**
  * What one enemy does next: a step or an attack.
  *
- * - `enemyStep` is the **move-only** primitive: walks one tile along the
- *   BFS path toward the protagonist, or returns `moved: false`.
+ * - `enemyStep` is the **move-only** primitive: walks one tile toward the
+ *   protagonist (melee) or toward a shot (ranged), or returns `moved: false`.
  * - `enemyAct` is the **decision** layer (spec 0004+): if the enemy can
  *   attack (adjacent + AP ≥ weapon.apCost), it commits the attack;
  *   otherwise it falls back to `enemyStep`. A stunned enemy does neither
@@ -13,10 +13,10 @@
  */
 
 import { commitAttack } from "./combat";
-import type { TilePos } from "../world/grid";
+import type { Enemy } from "../world/enemy";
+import { type TilePos, isSameTile } from "../world/grid";
 import { hasLoS } from "../world/los";
-import { isWalkable } from "../world/map";
-import { bfs } from "../world/pathfind";
+import { shortestPath } from "../world/search";
 import { PROTAGONIST_ID, type RunState } from "./run-state";
 
 export interface EnemyStepResult {
@@ -49,36 +49,29 @@ export type EnemyActResult =
   | { kind: "stunned"; state: RunState; enemyId: string }
   | { kind: "idle"; state: RunState; enemyId: string };
 
-function tilesOfOtherEnemies(state: RunState, exceptId: string): TilePos[] {
-  return state.enemies.filter((e) => e.id !== exceptId).map((e) => e.position);
-}
-
 /**
- * Advance one enemy by at most one tile toward the protagonist (move-only).
+ * Advance one enemy by at most one tile (move-only).
  *
  * Returns `moved: false` when the enemy can't or shouldn't move:
  * - Unknown enemyId.
  * - Enemy has 0 AP.
- * - Enemy is already adjacent to the protagonist (path length 2).
  * - No path exists.
+ * - A melee enemy is already adjacent to the protagonist.
  */
 export function enemyStep(state: RunState, enemyId: string): EnemyStepResult {
   const enemy = state.enemies.find((e) => e.id === enemyId);
   if (!enemy) return { state, moved: false };
   if (enemy.currentAP <= 0) return { state, moved: false };
 
-  const blocked = tilesOfOtherEnemies(state, enemyId);
-  const path = bfs(
-    enemy.position,
-    state.protagonist.position,
-    state.map,
-    blocked,
-  );
-  if (!path || path.length <= 2) {
+  const path =
+    enemy.kind === "ranged"
+      ? pathToShot(state, enemy)
+      : pathToProtagonist(state, enemy);
+  const nextStep = path?.[1];
+  if (!nextStep || isSameTile(nextStep, state.protagonist.position)) {
     return { state, moved: false };
   }
 
-  const nextStep = path[1];
   return {
     state: {
       ...state,
@@ -92,83 +85,39 @@ export function enemyStep(state: RunState, enemyId: string): EnemyStepResult {
   };
 }
 
+/** Trait gates are for the protagonist: only other enemies close a tile. */
+function isTakenByAnother(
+  state: RunState,
+  enemy: Enemy,
+  pos: TilePos,
+): boolean {
+  return state.enemies.some(
+    (e) => e.id !== enemy.id && isSameTile(e.position, pos),
+  );
+}
+
+function pathToProtagonist(state: RunState, enemy: Enemy): TilePos[] | null {
+  return shortestPath(
+    state.map,
+    enemy.position,
+    (pos) => isTakenByAnother(state, enemy, pos),
+    (pos) => isSameTile(pos, state.protagonist.position),
+  );
+}
+
 /**
- * Spec 0012: step a ranged enemy one tile toward the *nearest reachable
- * walkable tile that has LoS to the protagonist*. Returns
- * `moved: false` when no LoS-bearing tile is reachable, which means the
- * alien has no path to the protagonist either.
- *
- * The BFS expands from the enemy's tile, checking each newly-visited
- * tile for LoS to the player; the first hit (BFS = shortest path)
- * wins. `cameFrom` is then walked backward to find the first step.
+ * Spec 0012: the way to the nearest tile with line of sight to the
+ * protagonist, never through the protagonist. The enemy's own tile does not
+ * count, so an enemy with AP left after shooting still moves (spec 0022).
  */
-function enemyStepTowardLoS(state: RunState, enemyId: string): EnemyStepResult {
-  const enemy = state.enemies.find((e) => e.id === enemyId);
-  if (!enemy) return { state, moved: false };
-  if (enemy.currentAP <= 0) return { state, moved: false };
-
-  const blocked = tilesOfOtherEnemies(state, enemyId);
-  const player = state.protagonist.position;
-  const map = state.map;
-  const startKey = `${enemy.position.col},${enemy.position.row}`;
-  const visited = new Set<string>([startKey]);
-  const cameFrom = new Map<string, TilePos>();
-  const queue: TilePos[] = [enemy.position];
-  let target: TilePos | null = null;
-
-  while (queue.length > 0) {
-    const cur = queue.shift() as TilePos;
-    if (!(cur.col === enemy.position.col && cur.row === enemy.position.row)) {
-      if (hasLoS(cur, player, map)) {
-        target = cur;
-        break;
-      }
-    }
-    for (const [dc, dr] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      const next: TilePos = { col: cur.col + dc, row: cur.row + dr };
-      const k = `${next.col},${next.row}`;
-      if (visited.has(k)) continue;
-      if (!isWalkable(map, next)) continue;
-      if (next.col === player.col && next.row === player.row) continue;
-      if (blocked.some((b) => b.col === next.col && b.row === next.row))
-        continue;
-      visited.add(k);
-      cameFrom.set(k, cur);
-      queue.push(next);
-    }
-  }
-
-  if (!target) return { state, moved: false };
-
-  // Walk cameFrom from `target` back to the enemy; the tile whose parent
-  // is the enemy is the first step.
-  let cursor: TilePos = target;
-  let prev: TilePos = target;
-  while (
-    !(cursor.col === enemy.position.col && cursor.row === enemy.position.row)
-  ) {
-    prev = cursor;
-    const parent = cameFrom.get(`${cursor.col},${cursor.row}`);
-    if (!parent) return { state, moved: false };
-    cursor = parent;
-  }
-
-  return {
-    state: {
-      ...state,
-      enemies: state.enemies.map((e) =>
-        e.id === enemyId
-          ? { ...e, position: prev, currentAP: e.currentAP - 1 }
-          : e,
-      ),
-    },
-    moved: true,
-  };
+function pathToShot(state: RunState, enemy: Enemy): TilePos[] | null {
+  const target = state.protagonist.position;
+  return shortestPath(
+    state.map,
+    enemy.position,
+    (pos) => isSameTile(pos, target) || isTakenByAnother(state, enemy, pos),
+    (pos) => !isSameTile(pos, enemy.position) && hasLoS(pos, target, state.map),
+  );
 }
 
 /**
@@ -216,13 +165,9 @@ export function enemyAct(state: RunState, enemyId: string): EnemyActResult {
     };
   }
 
-  // Else try a move step. Spec 0012: ranged enemies move toward the
-  // nearest LoS tile so they can shoot next turn. They need no chase as a
-  // fallback: a path to the protagonist ends next to them, which has LoS.
-  const stepResult =
-    enemy.kind === "ranged"
-      ? enemyStepTowardLoS(state, enemyId)
-      : enemyStep(state, enemyId);
+  // Else try a move step. Ranged enemies need no chase as a fallback: a path
+  // to the protagonist ends next to them, which has line of sight.
+  const stepResult = enemyStep(state, enemyId);
   if (stepResult.moved) {
     const moved = stepResult.state.enemies.find((e) => e.id === enemyId);
     return {

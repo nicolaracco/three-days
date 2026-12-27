@@ -150,7 +150,7 @@ describe("commitMove", () => {
     expect(result.state.protagonist.currentAP).toBe(balance.MAX_AP - 2);
   });
 
-  test("happy path: returns the BFS path inclusive of both endpoints", () => {
+  test("happy path: returns the path inclusive of both endpoints", () => {
     const state = fixtureState();
     const target = {
       col: state.protagonist.position.col + 2,
@@ -179,7 +179,7 @@ describe("commitMove", () => {
   test("insufficient AP: returns ok=false with reason 'insufficient-ap'", () => {
     const state = fixtureState();
     // Manhattan distance from (5, 7) to (0, 0) is 12, > MAX_AP (4). All
-    // tiles in between are floor on the static fixture, so the BFS path
+    // tiles in between are floor on the static fixture, so the path
     // exists; the cost just exceeds AP.
     const target = { col: 0, row: 0 };
     const result = commitMove(state, target);
