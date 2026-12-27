@@ -166,7 +166,7 @@ export function attackResult(
  * If the target is an enemy and its HP drops to 0 or below, it is removed
  * from `state.enemies` and `killed: true`. If the target is the
  * protagonist and HP drops to 0 or below, HP is left negative for the
- * scene to detect — we do NOT remove the protagonist from state.
+ * `checkRunEnd` to detect — we do NOT remove the protagonist from state.
  */
 export function commitAttack(
   state: RunState,

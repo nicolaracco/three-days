@@ -5,16 +5,16 @@
  * targeting, confirm flow, orientation overlay, enemy pathfinding, turn
  * cycle, player tile-by-tile movement animation.
  *
- * Spec 0004 adds HP bars, the player's attack, the enemy turn loop and the
- * white flash on a damaged unit.
+ * Spec 0004 adds HP bars, the player's attack and the white flash on a damaged
+ * unit.
  *
  * Spec 0019: `playerOptions` decides what the panel offers, which enemies are
  * marked and what the detail line says. This scene draws the map, `ui/` draws
  * the HUD, panel and overlays, and taps come back here.
  *
  * Spec 0021: `tapResult` decides what a tap selects, stages or confirms. This
- * scene passes taps on. `carryOut` works out an action to the end, and this
- * scene plays its consequences back (ADR-0013).
+ * scene passes taps on. `carryOut` works out an action to the end and `endTurn`
+ * the whole enemy turn, and this scene plays the consequences back (ADR-0013).
  *
  * Per ADR-0008: tile interaction goes through a single scene-level
  * `pointerdown` handler that calls `pixelToTile`. Tiles are dumb
@@ -39,7 +39,7 @@ import {
 import { type Panel, createPanel } from "../ui/panel";
 import { hudContent, runEndText } from "../ui/status-text";
 import { COLOR, MIN_FONT_SIZE } from "../ui/style";
-import { type Consequence, carryOut } from "../systems/consequences";
+import { type Consequence, carryOut, endTurn } from "../systems/consequences";
 import type { HitChance } from "../systems/cover";
 import {
   type GridConfig,
@@ -69,14 +69,11 @@ import {
 } from "../ui/player-options";
 import {
   type RunState,
-  advanceTurn,
-  checkRunEnd,
   createRunState,
   enemyTiles,
   moveCost,
   putWeaponInHand,
 } from "../systems/run-state";
-import { enemyAct } from "../systems/turn";
 import { getWeapon } from "../world/weapon";
 
 const TILE_SIZE = viewport.TILE_SIZE;
@@ -706,6 +703,15 @@ export class RunScene extends Phaser.Scene {
     this.play(consequences);
   }
 
+  private endTurnAction(): void {
+    if (this.isInputLocked) return;
+    const result = endTurn(this.state);
+    if (!result.ok) return;
+    // Not `isAnimating`: the player may inspect while the enemy turn plays, and
+    // every state in it refuses the taps that would act.
+    this.play(result.consequences);
+  }
+
   /** Show the consequences in order, each with the state right after it. */
   private play(consequences: Consequence[]): void {
     const [next, ...rest] = consequences;
@@ -734,9 +740,26 @@ export class RunScene extends Phaser.Scene {
   private show(consequence: Consequence, before: RunState): number {
     switch (consequence.kind) {
       case "step":
-        return this.showStep(consequence);
+        return consequence.unitId === "protagonist"
+          ? this.showProtagonistStep(consequence)
+          : this.showEnemyStep();
       case "attack":
-        return this.showAttack(consequence, before);
+        return consequence.attackerId === "protagonist"
+          ? this.showProtagonistAttack(consequence, before)
+          : this.showEnemyAttack(consequence);
+      case "enemy-turn":
+        this.adoptChoice(DEFAULT_CHOICE);
+        this.refreshMarks();
+        this.refreshTargeting();
+        this.refreshHUD();
+        return 0;
+      case "turn-lost":
+        this.refreshEnemySprites();
+        this.refreshPanel();
+        return 0;
+      case "player-turn":
+        this.adoptChoice(DEFAULT_CHOICE);
+        return 0;
       case "flashbang":
         if (consequence.stunned === 0) {
           this.showTransientPanelHint("No enemies in range");
@@ -750,7 +773,9 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
-  private showStep({ to }: Extract<Consequence, { kind: "step" }>): number {
+  private showProtagonistStep({
+    to,
+  }: Extract<Consequence, { kind: "step" }>): number {
     this.targetingLayer.removeAll(true);
     const px = tileToPixel(to, this.gridCfg);
     this.protagonistSprite.setPosition(
@@ -764,11 +789,19 @@ export class RunScene extends Phaser.Scene {
     return MOVE_STEP_DELAY_MS;
   }
 
+  private showEnemyStep(): number {
+    this.refreshLosCones();
+    this.refreshEnemySprites();
+    this.refreshHpBars();
+    this.refreshPanel();
+    return MOVE_STEP_DELAY_MS;
+  }
+
   /**
    * Enemy sprites are refreshed only once the flash ends: doing it earlier
    * would reset the flash and despawn a killed enemy before the hit is seen.
    */
-  private showAttack(
+  private showProtagonistAttack(
     attack: Extract<Consequence, { kind: "attack" }>,
     before: RunState,
   ): number {
@@ -778,10 +811,7 @@ export class RunScene extends Phaser.Scene {
     if (target) {
       // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
       if ((getWeapon(weaponId)?.range ?? 1) > 1) {
-        this.drawShotAnimationFrom(
-          before.protagonist.position,
-          target.position,
-        );
+        this.drawShot(before.protagonist.position, target.position);
       }
       if (!hit) {
         this.drawMissFloater(target.position);
@@ -792,6 +822,28 @@ export class RunScene extends Phaser.Scene {
     }
     if (killed) this.emptyEnemyHpBar(targetId);
     this.refreshMarks();
+    this.refreshHpBars();
+    this.refreshHUD();
+    this.refreshPanel();
+    return FLASH_MS;
+  }
+
+  private showEnemyAttack({
+    attackerId,
+    weaponId,
+    hit,
+    state,
+  }: Extract<Consequence, { kind: "attack" }>): number {
+    const { position } = state.protagonist;
+    // Spec 0014: a miss floats a MISS label instead of the hit flash, so that
+    // the absence of damage reads as intentional rather than as a bug.
+    if (hit) this.flashSprite(this.protagonistSprite, COLOR.protagonist);
+    else this.drawMissFloater(position);
+    // Spec 0012: the shot line makes it clear which enemy fired.
+    const attacker = state.enemies.find((e) => e.id === attackerId);
+    if (attacker && (getWeapon(weaponId)?.range ?? 1) > 1) {
+      this.drawShot(attacker.position, position);
+    }
     this.refreshHpBars();
     this.refreshHUD();
     this.refreshPanel();
@@ -816,30 +868,13 @@ export class RunScene extends Phaser.Scene {
     this.refreshPanel();
   }
 
-  /**
-   * Idempotent helper around `checkRunEnd`: if the win/loss check fires
-   * on the latest state, surface the run-end overlay. Safe to call from
-   * any post-mutation point in the enemy turn.
-   */
-  private checkAndApplyRunEnd(): void {
-    const next = checkRunEnd(this.state);
-    if (next.runEnd === null || this.state.runEnd !== null) {
-      this.state = next;
-      return;
-    }
-    this.state = next;
-    this.runEndOverlay.show(runEndText(next));
-    this.refreshAll();
-  }
-
   // ----- Attack effects -----
 
   /**
-   * Spec 0015 — like `drawShotAnimation` (spec 0012) but the source
-   * tile is explicit. Used when the player fires the pistol so the
-   * line goes protagonist → target instead of attacker → protagonist.
+   * Line from the attacker's tile to the target's, fading over `FLASH_MS`.
+   * Drawn in world coordinates so it scrolls with the camera (ADR-0011).
    */
-  private drawShotAnimationFrom(from: TilePos, to: TilePos): void {
+  private drawShot(from: TilePos, to: TilePos): void {
     const a = tileToPixel(from, this.gridCfg);
     const b = tileToPixel(to, this.gridCfg);
     const ax = a.x + TILE_SIZE / 2;
@@ -865,88 +900,6 @@ export class RunScene extends Phaser.Scene {
       // Defensive: sprite may have been destroyed if the unit died.
       if (sprite.active) sprite.setFillStyle(baseColor);
     });
-  }
-
-  // ----- Turn cycle -----
-
-  private endTurnAction(): void {
-    if (this.isInputLocked) return;
-    if (this.state.activeTurn !== "player") return;
-    this.state = advanceTurn(this.state);
-    this.adoptChoice(DEFAULT_CHOICE);
-    this.refreshMarks();
-    this.refreshTargeting();
-    this.refreshHUD();
-    this.startEnemyTurnLoop();
-  }
-
-  private startEnemyTurnLoop(): void {
-    this.runEnemiesSequentially(0);
-  }
-
-  private runEnemiesSequentially(enemyIndex: number): void {
-    if (this.state.protagonist.currentHP <= 0) {
-      this.checkAndApplyRunEnd();
-      return;
-    }
-    if (enemyIndex >= this.state.enemies.length) {
-      this.finishEnemyTurn();
-      return;
-    }
-    this.tryEnemyAct(this.state.enemies[enemyIndex].id, enemyIndex);
-  }
-
-  private tryEnemyAct(enemyId: string, enemyIndex: number): void {
-    const result = enemyAct(this.state, enemyId);
-    if (result.kind === "idle") {
-      this.runEnemiesSequentially(enemyIndex + 1);
-      return;
-    }
-    this.state = result.state;
-    if (result.kind === "stunned") {
-      this.refreshEnemySprites();
-      const { selection } = this.choice;
-      if (selection.kind === "enemy" && selection.id === enemyId) {
-        this.refreshPanel();
-      }
-      this.runEnemiesSequentially(enemyIndex + 1);
-      return;
-    }
-    if (result.kind === "moved") {
-      this.refreshLosCones();
-      this.refreshEnemySprites();
-      this.refreshHpBars();
-      this.refreshPanel();
-      this.time.delayedCall(MOVE_STEP_DELAY_MS, () =>
-        this.tryEnemyAct(enemyId, enemyIndex),
-      );
-    } else {
-      // attacked
-      const attacker = this.state.enemies.find((e) => e.id === enemyId);
-      // Spec 0014: skip the protagonist hit-flash on a miss, and float
-      // a MISS label up from the protagonist's tile so the absence of
-      // damage reads as intentional rather than as a bug.
-      if (result.hit) {
-        this.flashSprite(this.protagonistSprite, COLOR.protagonist);
-      } else {
-        this.drawMissFloater(this.state.protagonist.position);
-      }
-      // Spec 0012: ranged attackers draw a brief shot-line from
-      // shooter to player so it's clear which enemy fired.
-      if (attacker && attacker.kind === "ranged") {
-        this.drawShotAnimation(attacker.position);
-      }
-      this.refreshHpBars();
-      this.refreshHUD();
-      if (this.choice.selection.kind === "protagonist") this.refreshPanel();
-      this.time.delayedCall(FLASH_MS, () => {
-        if (this.state.protagonist.currentHP <= 0) {
-          this.checkAndApplyRunEnd();
-          return;
-        }
-        this.tryEnemyAct(enemyId, enemyIndex);
-      });
-    }
   }
 
   /**
@@ -976,45 +929,6 @@ export class RunScene extends Phaser.Scene {
       duration: FLASH_MS,
       onComplete: () => text.destroy(),
     });
-  }
-
-  /**
-   * Spec 0012: world-space line from `from` (a tile) to the
-   * protagonist's tile center, fading alpha 1 → 0 over `FLASH_MS`,
-   * then destroyed. Drawn in world coordinates so it scrolls with
-   * the camera per ADR-0011.
-   */
-  private drawShotAnimation(from: TilePos): void {
-    const a = tileToPixel(from, this.gridCfg);
-    const b = tileToPixel(this.state.protagonist.position, this.gridCfg);
-    const ax = a.x + TILE_SIZE / 2;
-    const ay = a.y + TILE_SIZE / 2;
-    const bx = b.x + TILE_SIZE / 2;
-    const by = b.y + TILE_SIZE / 2;
-    const line = this.add.line(0, 0, ax, ay, bx, by, COLOR.enemyMelee);
-    line.setOrigin(0, 0).setLineWidth(2);
-    this.tweens.add({
-      targets: line,
-      alpha: { from: 1, to: 0 },
-      duration: FLASH_MS,
-      onComplete: () => line.destroy(),
-    });
-  }
-
-  private finishEnemyTurn(): void {
-    if (this.state.protagonist.currentHP <= 0) {
-      this.checkAndApplyRunEnd();
-      return;
-    }
-    this.state = advanceTurn(this.state);
-    this.adoptChoice(DEFAULT_CHOICE);
-    this.refreshAll();
-    // Spec 0011: rooftop "survive N turns" win check fires at the start
-    // of a fresh player turn; that's right here. Lobby win is checked
-    // after attacks (where the commander could die), not here, so this
-    // covers only the rooftop case but the helper is idempotent so it's
-    // safe to always call.
-    this.checkAndApplyRunEnd();
   }
 
   // ----- Orientation -----

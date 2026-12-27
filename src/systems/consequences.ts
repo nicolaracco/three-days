@@ -6,6 +6,7 @@
  * (ADR-0013).
  */
 
+import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
 import { type ItemKind, pickupItemAt } from "../world/item";
 import type { ExitType } from "../world/map";
@@ -20,11 +21,13 @@ import {
   reloadPistol,
   useFlashbang,
   useMedkit,
+  advanceTurn,
   checkRunEnd,
   commitMove,
   planMove,
   transitionToDay2,
 } from "./run-state";
+import { enemyAct } from "./turn";
 
 /** Something the protagonist spends AP on. */
 export type Action =
@@ -53,11 +56,18 @@ export type Consequence = { state: RunState } & (
   | { kind: "pickup"; item: ItemKind }
   /** The state is already on Day 2. */
   | { kind: "exit"; exitType: ExitType }
+  /** A turn starting. */
+  | { kind: "enemy-turn" | "player-turn" }
+  /** An enemy that does not act this enemy turn, because of stun. */
+  | { kind: "turn-lost"; unitId: UnitId }
   | { kind: "run-end"; runEnd: RunEnd }
 );
 
+/** Why the player can do nothing at all now. */
+export type TurnRefusal = "not-player-turn" | "run-ended";
+
 export type ActionRefusal =
-  | "not-player-turn"
+  | TurnRefusal
   | "own-tile"
   | MoveRefusal
   | AttackRefusal
@@ -69,12 +79,14 @@ export type ActionResult =
   | { ok: true; consequences: Consequence[] }
   | { ok: false; reason: ActionRefusal };
 
+export type EndTurnResult =
+  | { ok: true; consequences: Consequence[] }
+  | { ok: false; reason: TurnRefusal };
+
 /** Carry out a player action to the end. A refusal changes nothing. */
 export function carryOut(state: RunState, action: Action): ActionResult {
-  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
-  if (state.activeTurn !== "player") {
-    return { ok: false, reason: "not-player-turn" };
-  }
+  const reason = refusalNow(state);
+  if (reason) return { ok: false, reason };
   switch (action.kind) {
     case "move":
       return move(state, action.pos);
@@ -162,6 +174,68 @@ function attack(state: RunState, targetId: string): ActionResult {
       ...runEndAfter(result.state),
     ],
   };
+}
+
+function refusalNow(state: RunState): TurnRefusal | null {
+  if (state.runEnd !== null) return "run-ended";
+  return state.activeTurn === "player" ? null : "not-player-turn";
+}
+
+/**
+ * End the player turn: the whole enemy turn, then the start of the next player
+ * turn. A refusal changes nothing.
+ */
+export function endTurn(state: RunState): EndTurnResult {
+  const reason = refusalNow(state);
+  if (reason) return { ok: false, reason };
+  let current = advanceTurn(state);
+  const consequences: Consequence[] = [{ kind: "enemy-turn", state: current }];
+  for (const enemy of current.enemies) {
+    consequences.push(...enemyConsequences(current, enemy));
+    current = consequences[consequences.length - 1].state;
+    if (current.runEnd !== null) return { ok: true, consequences };
+  }
+  current = advanceTurn(current);
+  consequences.push({ kind: "player-turn", state: current });
+  consequences.push(...runEndAfter(current));
+  return { ok: true, consequences };
+}
+
+/** Everything one enemy does in its enemy turn. Empty if it does nothing. */
+function enemyConsequences(state: RunState, enemy: Enemy): Consequence[] {
+  const unitId = enemy.id;
+  const consequences: Consequence[] = [];
+  let current = state;
+  while (true) {
+    const act = enemyAct(current, unitId);
+    current = act.state;
+    switch (act.kind) {
+      case "idle":
+        return consequences;
+      case "stunned":
+        return [{ kind: "turn-lost", unitId, state: current }];
+      case "moved": {
+        const { from, to } = act;
+        consequences.push({ kind: "step", unitId, from, to, state: current });
+        break;
+      }
+      case "attacked": {
+        const { hit, damage, killed } = act;
+        consequences.push({
+          kind: "attack",
+          attackerId: unitId,
+          targetId: "protagonist",
+          weaponId: enemy.weaponId,
+          hit,
+          damage,
+          killed,
+          state: current,
+        });
+        const end = runEndAfter(current);
+        if (end.length > 0) return [...consequences, ...end];
+      }
+    }
+  }
 }
 
 /** The run end, if `state` has reached it. Nothing follows it. */
