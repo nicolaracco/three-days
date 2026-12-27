@@ -210,3 +210,4 @@ A user opens the preview URL, lands on the new `TraitsScene` after pressing Star
 - Marksman stub: superseded by [spec 0015](0015-player-ranged-weapons.md), along with its two criteria.
 - GDD: the spec cites GDD 6.2 for Vigilant and Marksman. That section listed Ex-military and Hardened until version 0.4 (2026-12-25).
 - Trait names on Day 2: removed from the panel on 2026-12-25, and the Medkit button is always shown, dimmed for Vigilant with the reason: [spec 0019](0019-weapon-in-hand-and-action-area.md). The panel also explains the Hypochondriac penalty on the turn it is taken.
+- Moves near the gate, 2026-12-27: a move whose shortest path crosses the closed fire escape is no longer refused as gated. It goes around the gate at the cost of that path, and a tile with no other way to it is out of range. Only a move to the fire escape itself is refused as gated: [spec 0022](0022-map-questions-and-search.md).
