@@ -1,14 +1,8 @@
 import { test, expect, describe } from "bun:test";
-import balance from "../data/balance.json";
 import { loadDay1Enemies } from "../world/enemy";
 import { loadDay1Map } from "../world/map";
-import {
-  advanceTurn,
-  createRunStateFromMap,
-  type RunState,
-  useFlashbang,
-} from "./run-state";
-import { enemyAct, enemyStep, runEnemyTurn } from "./turn";
+import { advanceTurn, createRunStateFromMap, type RunState } from "./run-state";
+import { enemyAct, enemyStep } from "./turn";
 
 /**
  * Fixture state for tests that need shape-stable assertions.
@@ -85,65 +79,6 @@ describe("enemyStep", () => {
     const state = onEnemyTurn();
     const result = enemyStep(state, "no-such-id");
     expect(result.moved).toBe(false);
-  });
-});
-
-describe("runEnemyTurn", () => {
-  test("moves the enemy along its BFS path toward the protagonist", () => {
-    let state = onEnemyTurn();
-    state = withProtagonistRelativeToEnemy(state, 0, -10); // 10 north — far
-    const enemy0 = state.enemies[0];
-    const startPos = enemy0.position;
-    const result = runEnemyTurn(state);
-    const moved = result.enemies[0];
-    // Enemy should have advanced 3 tiles north (limited by maxAP = 3).
-    expect(moved.position).toEqual({
-      col: startPos.col,
-      row: startPos.row - balance.ENEMY_MAX_AP,
-    });
-    expect(moved.currentAP).toBe(0);
-  });
-
-  test("stops one tile away from the protagonist (never lands on the protagonist's tile)", () => {
-    let state = onEnemyTurn();
-    state = withProtagonistRelativeToEnemy(state, 0, -2); // 2 north — one step closes to adjacent
-    const result = runEnemyTurn(state);
-    const moved = result.enemies[0];
-    const protag = result.protagonist.position;
-    const dist =
-      Math.abs(moved.position.col - protag.col) +
-      Math.abs(moved.position.row - protag.row);
-    expect(dist).toBe(1); // adjacent
-    // Did not land on protagonist tile.
-    expect(moved.position).not.toEqual(protag);
-  });
-
-  test("stops at AP = 0 even when not yet adjacent", () => {
-    let state = onEnemyTurn();
-    state = withProtagonistRelativeToEnemy(state, 0, -10);
-    const result = runEnemyTurn(state);
-    expect(result.enemies[0].currentAP).toBe(0);
-    // Still far from protagonist (much further than 1).
-    const moved = result.enemies[0];
-    const protag = result.protagonist.position;
-    const dist =
-      Math.abs(moved.position.col - protag.col) +
-      Math.abs(moved.position.row - protag.row);
-    expect(dist).toBeGreaterThan(1);
-  });
-
-  test("attacks the protagonist when starting already adjacent (spec 0004)", () => {
-    let state = onEnemyTurn();
-    state = withProtagonistRelativeToEnemy(state, 0, -1);
-    const beforePos = state.enemies[0].position;
-    const beforePlayerHP = state.protagonist.currentHP;
-    const result = runEnemyTurn(state);
-    // Enemy stayed in place (doesn't need to move) but spent AP on attacks.
-    expect(result.enemies[0].position).toEqual(beforePos);
-    // Protagonist took at least one hit.
-    expect(result.protagonist.currentHP).toBeLessThan(beforePlayerHP);
-    // Enemy spent AP on the attack(s); should be < starting maxAP.
-    expect(result.enemies[0].currentAP).toBeLessThan(result.enemies[0].maxAP);
   });
 });
 
@@ -285,45 +220,6 @@ describe("enemyAct after the run has ended (spec 0011)", () => {
         state: ended,
         enemyId,
       });
-    },
-  );
-});
-
-describe("stunned enemies (spec 0010)", () => {
-  // Adjacent: would attack. Three tiles away: would move.
-  test.each([-1, -3])(
-    "skip exactly one enemy turn with the protagonist at row offset %d",
-    (dRow) => {
-      const base = fixtureState();
-      const armed = withProtagonistRelativeToEnemy(
-        {
-          ...base,
-          protagonist: {
-            ...base.protagonist,
-            inventory: { ...base.protagonist.inventory, flashbang: 1 },
-          },
-        },
-        0,
-        -1,
-      );
-      const bang = useFlashbang(armed);
-      if (!bang.ok) throw new Error("flashbang refused");
-      expect(bang.stunned).toBe(1);
-
-      const firstTurn = advanceTurn(
-        withProtagonistRelativeToEnemy(bang.state, 0, dRow),
-      );
-      const skipped = runEnemyTurn(firstTurn);
-      expect(skipped).toEqual({
-        ...firstTurn,
-        enemies: [{ ...firstTurn.enemies[0], stunnedTurns: 0 }],
-      });
-
-      const secondTurn = advanceTurn(advanceTurn(skipped));
-      const acted = runEnemyTurn(secondTurn);
-      expect(acted.enemies[0].currentAP).toBeLessThan(
-        secondTurn.enemies[0].currentAP,
-      );
     },
   );
 });

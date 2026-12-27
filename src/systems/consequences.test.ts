@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
 import { type Tile, loadDay1Map } from "../world/map";
-import { type Action, type Consequence, carryOut } from "./consequences";
+import {
+  type Action,
+  type Consequence,
+  carryOut,
+  endTurn,
+} from "./consequences";
 import { type RunState, createRunStateFromMap } from "./run-state";
 
 // The protagonist starts at (5, 7) on the static 11x15 all-floor map.
@@ -345,5 +350,194 @@ describe("a refused action", () => {
       "no-item",
     ];
     ACTIONS.forEach((action, i) => expectRefusal(state, action, reasons[i]));
+  });
+});
+
+/** The consequences of ending a turn that can be ended. */
+function endOf(state: RunState): Consequence[] {
+  const result = endTurn(state);
+  if (!result.ok) throw new Error(`refused: ${result.reason}`);
+  return result.consequences;
+}
+
+describe("the end of the player turn", () => {
+  test("with no enemies hands the turn over and back", () => {
+    const consequences = endOf(run({ protagonist: { currentAP: 0 } }));
+    expect(consequences).toMatchObject([
+      { kind: "enemy-turn", state: { activeTurn: "enemy", turn: 1 } },
+      {
+        kind: "player-turn",
+        state: { activeTurn: "player", turn: 2, protagonist: { currentAP: 4 } },
+      },
+    ]);
+  });
+
+  test("shows every step and attack of each enemy, one enemy after another", () => {
+    const state = run({
+      enemies: [
+        alien({ col: 5, row: 4 }, { id: "melee" }),
+        // Nothing in the way: a probable shot, and this roll hits.
+        alien(
+          { col: 0, row: 7 },
+          { id: "ranged", kind: "ranged", weaponId: "alien-pistol" },
+        ),
+      ],
+      protagonist: { currentHP: 6 },
+    });
+    const consequences = endOf(state);
+    expect(consequences).toMatchObject([
+      { kind: "enemy-turn" },
+      { kind: "step", unitId: "melee", from: THREE_ABOVE, to: TWO_ABOVE },
+      { kind: "step", unitId: "melee", from: TWO_ABOVE, to: ABOVE },
+      {
+        kind: "attack",
+        attackerId: "ranged",
+        targetId: "protagonist",
+        weaponId: "alien-pistol",
+        hit: true,
+        damage: 1,
+        killed: false,
+        state: { activeTurn: "enemy", protagonist: { currentHP: 5 } },
+      },
+      // Too little AP is left for another shot, but enough for a step.
+      { kind: "step", unitId: "ranged", from: { col: 0, row: 7 } },
+      { kind: "player-turn", state: { protagonist: { currentHP: 5 } } },
+    ]);
+    expect(consequences).toHaveLength(6);
+    // Each state is the one right after its step.
+    expect(consequences[1].state.enemies[0].position).toEqual(TWO_ABOVE);
+    expect(consequences[2].state.enemies[0].position).toEqual(ABOVE);
+  });
+
+  test("an enemy walks no further than its AP allows", () => {
+    const start = { col: 5, row: 0 };
+    const consequences = endOf(run({ enemies: [alien(start)] }));
+    expect(kinds(consequences)).toEqual([
+      "enemy-turn",
+      "step",
+      "step",
+      "step",
+      "player-turn",
+    ]);
+    expect(consequences[3].state.enemies[0]).toMatchObject({
+      position: { col: 5, row: 3 },
+      currentAP: 0,
+    });
+  });
+
+  test("an enemy that starts adjacent attacks from where it stands", () => {
+    const state = run({
+      enemies: [alien(ABOVE)],
+      protagonist: { currentHP: 6 },
+    });
+    const consequences = endOf(state);
+    expect(kinds(consequences)).toEqual([
+      "enemy-turn",
+      "attack",
+      "player-turn",
+    ]);
+    expect(consequences[1].state).toMatchObject({
+      protagonist: { currentHP: 5 },
+      enemies: [{ position: ABOVE, currentAP: 1 }],
+    });
+  });
+
+  test("an enemy that can do nothing adds nothing", () => {
+    const corner = { col: 0, row: 0 };
+    const wall: Tile = { kind: "wall" };
+    const state = run({
+      enemies: [alien(corner)],
+      tiles: [
+        [{ col: 1, row: 0 }, wall],
+        [{ col: 0, row: 1 }, wall],
+      ],
+    });
+    expect(kinds(endOf(state))).toEqual(["enemy-turn", "player-turn"]);
+  });
+
+  // Adjacent: would attack. Three tiles away: would move.
+  test.each([
+    ["adjacent", ABOVE, "attack"],
+    ["three tiles away", THREE_ABOVE, "step"],
+  ] as const)(
+    "an enemy stunned %s loses exactly one enemy turn",
+    (_, position, acts) => {
+      const state = run({
+        enemies: [alien(position, { stunnedTurns: 1 })],
+        protagonist: { currentHP: 6 },
+      });
+      const first = endOf(state);
+      expect(first).toMatchObject([
+        { kind: "enemy-turn", state: { enemies: [{ stunnedTurns: 1 }] } },
+        {
+          kind: "turn-lost",
+          unitId: "alien",
+          state: { enemies: [{ stunnedTurns: 0, position }] },
+        },
+        { kind: "player-turn", state: { protagonist: { currentHP: 6 } } },
+      ]);
+      expect(first).toHaveLength(3);
+      expect(endOf(first[2].state)[1].kind).toBe(acts);
+    },
+  );
+
+  test("the protagonist's death is followed by the run end, and no other enemy acts", () => {
+    const state = run({
+      enemies: [
+        alien(ABOVE, { id: "first" }),
+        alien({ col: 4, row: 7 }, { id: "second" }),
+      ],
+      protagonist: { currentHP: 1 },
+    });
+    const consequences = endOf(state);
+    const lost = { kind: "lost", reason: "killed" };
+    expect(consequences).toMatchObject([
+      { kind: "enemy-turn" },
+      {
+        kind: "attack",
+        attackerId: "first",
+        killed: true,
+        state: { runEnd: null, protagonist: { currentHP: 0 } },
+      },
+      {
+        kind: "run-end",
+        runEnd: lost,
+        state: { runEnd: lost, activeTurn: "enemy", turn: 1 },
+      },
+    ]);
+    expect(consequences).toHaveLength(3);
+  });
+
+  test("the last turn to survive on the Rooftop wins once the next one starts", () => {
+    const onRooftop = (turn: number): RunState => ({
+      ...run(),
+      currentDay: 2,
+      day2MapKey: "rooftop",
+      turn,
+    });
+    expect(kinds(endOf(onRooftop(7)))).toEqual(["enemy-turn", "player-turn"]);
+    const won = { kind: "won", reason: "survived" };
+    const consequences = endOf(onRooftop(8));
+    expect(consequences).toMatchObject([
+      { kind: "enemy-turn" },
+      { kind: "player-turn", state: { turn: 9, runEnd: null } },
+      { kind: "run-end", runEnd: won, state: { turn: 9, runEnd: won } },
+    ]);
+    expect(consequences).toHaveLength(3);
+  });
+
+  test("is refused in the enemy turn and after the run end", () => {
+    const runEnd = { kind: "lost", reason: "killed" } as const;
+    const state = run({ enemies: [alien(ABOVE)] });
+    const refused: [RunState, string][] = [
+      [{ ...state, activeTurn: "enemy" }, "not-player-turn"],
+      [{ ...state, runEnd }, "run-ended"],
+      [{ ...state, activeTurn: "enemy", runEnd }, "run-ended"],
+    ];
+    for (const [current, reason] of refused) {
+      const before = structuredClone(current);
+      expect(endTurn(current)).toEqual({ ok: false, reason } as never);
+      expect(current).toEqual(before);
+    }
   });
 });

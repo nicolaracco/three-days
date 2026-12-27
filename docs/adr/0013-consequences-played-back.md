@@ -6,7 +6,7 @@ status: accepted
 
 When the player confirms an action or ends the turn, the rules work out everything that follows at once: every tile of a move, a pickup, the exit reached, the whole enemy turn, the run end. They return the consequences in order, each with the `RunState` right after it. The scene plays the list back, showing each state in turn, and decides none of it. Reaching an exit is a consequence whose state is already on Day 2; the scene restarts when it plays it.
 
-Decided 2026-12-26, not built yet. Until then `RunScene` holds the order of consequences, where no test reaches it, and asks for enemy steps one at a time.
+Decided 2026-12-26, built 2026-12-27 in [spec 0021](../specs/0021-rules-out-of-the-scene.md). Before that `RunScene` held the order of consequences, where no test reached it, and asked for enemy steps one at a time.
 
 ## Considered Options
 

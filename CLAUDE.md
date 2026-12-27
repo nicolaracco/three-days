@@ -102,9 +102,11 @@ Once per build day, **play the entire run end-to-end at least once** on the late
 ## File index
 
 - `src/main.ts` — Phaser bootstrap. Scenes run `BootScene` → `TraitsScene` → `RunScene`.
-- `src/scenes/RunScene.ts` — map and unit drawing, input, animation and the turn cycle.
+- `src/scenes/RunScene.ts` — draws the map and units, passes taps on, and plays consequences back.
 - `src/ui/hud.ts`, `panel.ts`, `overlays.ts` — draw the interface and report taps. `status-text.ts` has the words of the HUD and the run end, `style.ts` the colours.
-- `src/systems/run-state.ts` — `RunState` and most of its rules. `turn.ts` has enemy behaviour, `combat.ts` attacks, `cover.ts` hit chance.
+- `src/systems/consequences.ts` — carries out an action or ends the player turn, and returns what happened in order (ADR-0013).
+- `src/systems/run-state.ts` — `RunState` and most of its rules. `turn.ts` decides what one enemy does next, `combat.ts` has attacks, `cover.ts` hit chance.
+- `src/ui/player-choice.ts` — what a tap selects, stages or confirms.
 - `src/ui/player-options.ts` — what the player is offered now: weapons, actions and why they are blocked, marked enemies, the panel's detail line. `button-layout.ts` places the buttons.
 - `src/procgen/procgen.ts`, `chunk.ts` — Day 1 map generation. Chunks are JSON in `src/data/chunks/`.
 - `src/ui/map-view.ts` — where the map, the camera bounds and the exit captions sit on screen.

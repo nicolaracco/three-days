@@ -378,10 +378,8 @@ export function commitMove(state: RunState, target: TilePos): CommitMoveResult {
  *   `currentAP` to `maxAP`; increments `state.turn` (one full cycle = one
  *   turn).
  *
- * The scene calls this once when the player presses End Turn, then runs the
- * enemy turn (e.g. via `runEnemyTurn` from `turn.ts`), then calls this
- * again to hand control back. Once the run has ended it returns the input
- * unchanged.
+ * `endTurn` calls this before and after the enemies act (spec 0021). Once the
+ * run has ended it returns the input unchanged.
  */
 export function advanceTurn(state: RunState): RunState {
   if (state.runEnd !== null) return state;
