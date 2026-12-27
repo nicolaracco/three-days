@@ -1,6 +1,6 @@
 # 18: Move the HUD, panel and overlays out of RunScene
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** 17
 
 Decided in [ticket 11](11-empty-ui-and-procgen-layers.md).
@@ -33,7 +33,7 @@ Decided in [ticket 11](11-empty-ui-and-procgen-layers.md).
 - [x] Screenshots before and after match at 1280x800 and 390x844 for: turn start, enemy selected, action refused, enemy turn, run won, run lost. The rotate overlay matches on an emulated phone in landscape.
 - [x] The import test, typecheck, lint, tests and production build pass.
 - [x] The amendments of ADR-0004 and ADR-0011 say what was built.
-- [ ] Manual check on desktop and iPhone Safari portrait, including every button with the map scrolled.
+- [x] Manual check on desktop and iPhone Safari portrait, including every button with the map scrolled.
 
 **Out of scope:**
 - Any change to text, layout, colours or behaviour.
@@ -48,4 +48,4 @@ Decided in [ticket 11](11-empty-ui-and-procgen-layers.md).
 - The key interfaces name `Container.setScrollFactor`'s parameter for the children. It does not work in Phaser 3.90: it skips every child still at the default, which is all of them here. Built that way, every button missed its taps once the map had scrolled. `pinToScreen` in `ui/` sets the container and each child instead, so the one call is there and each part uses it once.
 - The old and new builds were compared in headless Chromium. Screenshots are identical, byte for byte, for every state in the criteria at both sizes, and for the rotate overlay on an emulated phone. With the map scrolled by 248 px, a tap every 3 px over the HUD and panel, and a coarser grid over the map, gave the same result in both builds, and none in the HUD or panel reached the map.
 
-**Still to do by hand**, on desktop and iPhone Safari portrait: walk to the far side of a map wider than the screen, then tap End Turn, both weapons, Reload, Medkit, Flashbang and Confirm.
+**2026-12-27:** The maintainer checked it on desktop and iPhone. Resolved.
