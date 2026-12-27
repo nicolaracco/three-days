@@ -7,7 +7,7 @@
 import { expect, test } from "bun:test";
 import { type Consequence, carryOut, endTurn } from "../systems/consequences";
 import { type RunState, createRunState, moveCost } from "../systems/run-state";
-import type { TilePos } from "../world/grid";
+import { type TilePos, isSameTile } from "../world/grid";
 import { allTiles } from "../world/map";
 import { shortestPath } from "../world/search";
 import {
@@ -79,12 +79,9 @@ function objectiveTile(state: RunState): TilePos {
 
 /** The furthest tile on the way to `goal` that can be reached now. */
 function tileTowards(state: RunState, goal: TilePos): TilePos | undefined {
-  const isGoal = (p: TilePos) => p.col === goal.col && p.row === goal.row;
+  const isGoal = (p: TilePos) => isSameTile(p, goal);
   const isClosed = (p: TilePos) =>
-    !isGoal(p) &&
-    state.enemies.some(
-      (e) => e.position.col === p.col && e.position.row === p.row,
-    );
+    !isGoal(p) && state.enemies.some((e) => isSameTile(e.position, p));
   const start = state.protagonist.position;
   const path = shortestPath(state.map, start, isClosed, isGoal) ?? [];
   return path.filter((pos) => moveCost(state, pos) !== null).pop();

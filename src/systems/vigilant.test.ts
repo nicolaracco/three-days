@@ -14,7 +14,7 @@ function alien(kind: EnemyKind, col: number, row: number): Enemy {
     maxAP: 2,
     currentHP: 3,
     maxHP: 3,
-    weaponId: kind === "ranged" ? "alien-rifle" : "alien-claws",
+    weaponId: kind === "ranged" ? "alien-pistol" : "improvised-melee",
     stunnedTurns: 0,
     isCommander: false,
   };

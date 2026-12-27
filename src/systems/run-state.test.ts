@@ -1,7 +1,7 @@
 import { test, expect, describe } from "bun:test";
 import balance from "../data/balance.json";
 import { type Enemy, loadDay1Enemies } from "../world/enemy";
-import type { TilePos } from "../world/grid";
+import { type TilePos, isSameTile } from "../world/grid";
 import { allTiles, isGateClosed, loadDay1Map, tileAt } from "../world/map";
 import { mapFromDrawing } from "../world/map-drawing";
 import { generateMap } from "../procgen/procgen";
@@ -285,9 +285,7 @@ describe("reachableTiles", () => {
           ({ pos, tile }) =>
             tile.kind === "floor" &&
             Math.abs(pos.col - gate.col) + Math.abs(pos.row - gate.row) === 1 &&
-            !state.enemies.some(
-              (e) => e.position.col === pos.col && e.position.row === pos.row,
-            ),
+            !state.enemies.some((e) => isSameTile(e.position, pos)),
         );
         for (const position of [
           state.map.start,
@@ -299,15 +297,13 @@ describe("reachableTiles", () => {
           };
           const accepted = tiles.flatMap(({ pos }) => {
             const plan = planMove(placed, pos);
-            const isOwn = pos.col === position.col && pos.row === position.row;
+            const isOwn = isSameTile(pos, position);
             return plan.ok && !isOwn ? [{ pos, cost: plan.cost }] : [];
           });
           const byPosition = (a: { pos: TilePos }, b: { pos: TilePos }) =>
             a.pos.row - b.pos.row || a.pos.col - b.pos.col;
           expect(reachableTiles(placed).sort(byPosition)).toEqual(accepted);
-          const hasGate = accepted.some(
-            ({ pos }) => pos.col === gate.col && pos.row === gate.row,
-          );
+          const hasGate = accepted.some(({ pos }) => isSameTile(pos, gate));
           if (hasGate) gateInReach++;
           if (traits.length === 0) expect(hasGate).toBe(false);
         }

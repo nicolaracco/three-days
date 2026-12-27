@@ -155,7 +155,10 @@ describe("generateMap", () => {
       const map = generateMap(createRng(s));
       expect(map.width).toBeGreaterThan(0);
       expect(map.height).toBeGreaterThan(0);
-      expect(map.tiles).toHaveLength(map.height);
+      expect(allTiles(map).at(-1)?.pos).toEqual({
+        col: map.width - 1,
+        row: map.height - 1,
+      });
     }
   });
 
@@ -176,10 +179,8 @@ describe("generateMap", () => {
   test("no door tiles appear in the stitched output (doors → floor or exit)", () => {
     const map = generateMap(createRng(1));
     const allowed = new Set(["floor", "wall", "exit"]);
-    for (const row of map.tiles) {
-      for (const tile of row) {
-        expect(allowed.has(tile.kind)).toBe(true);
-      }
+    for (const { tile } of allTiles(map)) {
+      expect(allowed.has(tile.kind)).toBe(true);
     }
   });
 

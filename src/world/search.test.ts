@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { TilePos } from "./grid";
+import { type TilePos, isSameTile } from "./grid";
 import { mapFromDrawing } from "./map-drawing";
 import { type TileTest, reachedTiles, shortestPath } from "./search";
 
@@ -9,7 +9,7 @@ const at = (col: number, row: number): TilePos => ({ col, row });
 const on =
   (...tiles: TilePos[]): TileTest =>
   (pos) =>
-    tiles.some((t) => t.col === pos.col && t.row === pos.row);
+    tiles.some((t) => isSameTile(t, pos));
 
 const NOTHING = on();
 

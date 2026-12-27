@@ -3,7 +3,7 @@
  * protagonist. The scene draws them as they are.
  */
 
-import type { TilePos } from "../world/grid";
+import { type TilePos, isSameTile } from "../world/grid";
 import { hasLoS } from "../world/los";
 import { allTiles, isWalkable } from "../world/map";
 import type { RunState } from "./run-state";
@@ -23,8 +23,7 @@ export function vigilantTiles(state: RunState): TilePos[] {
         isWalkable(map, pos) &&
         ranged.some(
           ({ position }) =>
-            !(position.col === pos.col && position.row === pos.row) &&
-            hasLoS(position, pos, map),
+            !isSameTile(position, pos) && hasLoS(position, pos, map),
         ),
     );
 }
