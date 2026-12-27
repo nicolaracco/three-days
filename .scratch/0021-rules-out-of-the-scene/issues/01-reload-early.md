@@ -1,6 +1,6 @@
 # 01: Reload early, with one check per action
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** [ticket 17](../../as-built-audit/issues/17-one-way-source-folders.md) of the as-built audit
 
 **What to build:** the player can reload whenever the pistol is not full, and is told how many rounds will be lost before confirming. The panel and the rules use the same check for reloads and items, so they can no longer disagree.
@@ -15,7 +15,7 @@
 - [x] Whose turn it is and the run end are not among these conditions, so nothing shown while inspecting in the enemy turn changes.
 - [x] Specs 0015, 0018 and 0019 get a dated note about early reloads.
 - [x] Typecheck, lint and tests pass.
-- [ ] Manual check on desktop and iPhone Safari portrait: fire twice, stage a reload, read the warning, confirm. Then tap Reload with a full pistol.
+- [x] Manual check on desktop and iPhone Safari portrait: fire twice, stage a reload, read the warning, confirm. Then tap Reload with a full pistol.
 
 ## Comments
 
@@ -25,3 +25,5 @@
 - Unit tests cover the cost and result of an early reload, the order of the reasons, the three staged lines and their width, and that the panel agrees with the rules across combinations of traits, items, magazines, rounds, HP and AP.
 - A test also shows that the enemy turn and the run end leave the three actions as they were.
 - The scene needed no change. It was not run in a browser.
+
+**2026-12-27, manual check:** the maintainer did it on desktop and iPhone Safari portrait and found no issue. The line read "loses 4 rounds" after two shots, which is right: the pistol holds 6. Reload was refused with a full pistol.

@@ -1,6 +1,6 @@
 # Spec 0021: Rules out of the scene
 
-**Status:** In progress
+**Status:** Done
 **Related ADRs:** ADR-0004, ADR-0008, ADR-0009, ADR-0012, ADR-0013
 **Blocked by:** [ticket 17](../../.scratch/as-built-audit/issues/17-one-way-source-folders.md). Best built after [ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md), which edits the same scene.
 **Origin:** The architecture review of 2026-12-26 and the decisions the maintainer made on it.
@@ -155,15 +155,15 @@ Four parts, built in this order. Each leaves the game playable and can be its ow
 - The tests of the internal functions stay. Those of the deleted enemy-turn loop move to the first seam. Tests that expect a reload to be blocked while rounds remain change with the rule.
 - Before the scene switches over, a set of seeds is played with the old and the new code using the same choices, and the final states must match. The comparison is not kept.
 - Scene code has no automated tests (ADR-0009). Manual play-test, on desktop and iPhone Safari portrait:
-  - [ ] Fire twice, then stage a reload. The line says 4 rounds will be lost, the ones still in the pistol. (Corrected 2026-12-27: this said 2.) Confirm: the pistol is full and one magazine is gone.
-  - [ ] With a full pistol, tap Reload. The line says "Pistol is full".
-  - [ ] Walk several tiles onto an item. The walk, the AP count and the pickup look as before.
-  - [ ] Hit, miss and kill an enemy. The flash, the MISS label and the disappearance look as before.
-  - [ ] End a turn with a melee and a ranged alien near. Their steps and shots play one at a time, at the same pace.
-  - [ ] During the enemy turn, tap an enemy and a tile. The panel follows the step on screen. Tapping an action does nothing.
-  - [ ] Stun an alien. It is grey for one enemy turn, then acts.
-  - [ ] Waste a flashbang. The hint appears and clears.
-  - [ ] Reach Day 2 through each exit, win in the Lobby and on the Rooftop, and lose once.
+  - [x] Fire twice, then stage a reload. The line says 4 rounds will be lost, the ones still in the pistol. (Corrected 2026-12-27: this said 2.) Confirm: the pistol is full and one magazine is gone.
+  - [x] With a full pistol, tap Reload. The line says "Pistol is full".
+  - [x] Walk several tiles onto an item. The walk, the AP count and the pickup look as before.
+  - [x] Hit, miss and kill an enemy. The flash, the MISS label and the disappearance look as before.
+  - [x] End a turn with a melee and a ranged alien near. Their steps and shots play one at a time, at the same pace.
+  - [x] During the enemy turn, tap an enemy and a tile. The panel follows the step on screen. Tapping an action does nothing.
+  - [x] Stun an alien. It is grey for one enemy turn, then acts.
+  - [x] Waste a flashbang. The hint appears and clears.
+  - [x] Reach Day 2 through each exit, win in the Lobby and on the Rooftop, and lose once.
 
 ## Out of Scope
 

@@ -1,6 +1,6 @@
 # 03: The player's choice, decided outside the scene
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** 01, and [ticket 18](../../as-built-audit/issues/18-move-interface-out-of-run-scene.md) of the as-built audit, which edits the same scene
 
 **What to build:** selecting, staging, confirming and cancelling work as today, but a module free of Phaser decides them, with tests. The scene passes on taps and still carries out actions as it does now.
@@ -14,7 +14,7 @@
 - [x] In the enemy turn, a tap selects but never stages, and an inspected enemy or tile still shows its hit chance, reason or move cost.
 - [x] The scene keeps the HUD and panel band check, the decision to ignore taps while something animates, and the timer of the flashbang hint. It decides nothing else about a tap.
 - [x] Typecheck, lint and tests pass.
-- [ ] Manual check on desktop and iPhone Safari portrait: stage and confirm a move, an attack, a reload and an item; restage; cancel by tapping outside the map; switch weapon with an attack staged; tap a dimmed action; select an enemy and a tile during the enemy turn.
+- [x] Manual check on desktop and iPhone Safari portrait: stage and confirm a move, an attack, a reload and an item; restage; cancel by tapping outside the map; switch weapon with an attack staged; tap a dimmed action; select an enemy and a tile during the enemy turn.
 
 ## Comments
 
@@ -24,3 +24,5 @@
 - Tests send taps for each of stories 17 to 27, and check that no tap does anything once the protagonist is dead or the run has ended.
 - One difference from before: tapping Confirm with nothing staged now clears a reason or hint on the panel, as story 24 says. Before, it stayed.
 - Emulated check, not the manual one: the production build ran in Chromium at 1280x800 with a mouse and at 390x664 with touch. The run state was edited to put an alien in reach and to refill AP and items. Every scenario of the manual check gave the expected panel line, selection, stage and run state. So did a kill, a wasted flashbang and a tap while walking. The only console error was the missing `favicon.ico`. How it looks and feels, and Safari itself, were not checked.
+
+**2026-12-27, manual check:** the maintainer did it on desktop and iPhone Safari portrait and found no issue.

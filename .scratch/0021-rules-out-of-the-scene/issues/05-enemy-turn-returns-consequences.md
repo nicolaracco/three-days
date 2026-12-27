@@ -1,6 +1,6 @@
 # 05: The enemy turn returns its consequences
 
-**Status:** ready-for-human
+**Status:** resolved
 **Blocked by:** 04
 
 **What to build:** ending the turn returns the whole enemy turn and the start of the next player turn, and the scene plays it back one step at a time, as it looks today.
@@ -18,7 +18,7 @@
 - [x] One test plays a run from Day 1 to a run end using only taps and End Turn.
 - [x] ADR-0013 no longer says "not built yet", and the file index in `CLAUDE.md` is right.
 - [x] Typecheck, lint and tests pass.
-- [ ] Manual check on desktop and iPhone Safari portrait: end a turn with a melee and a ranged alien near, and compare the pace; inspect an enemy and a tile meanwhile; stun an alien; win on the Rooftop; lose once.
+- [x] Manual check on desktop and iPhone Safari portrait: end a turn with a melee and a ranged alien near, and compare the pace; inspect an enemy and a tile meanwhile; stun an alien; win on the Rooftop; lose once.
 
 ## Comments
 
@@ -35,3 +35,5 @@
 
 - `choiceAfterConsequence` in `src/ui/player-choice.ts` now decides what is selected and staged when the player turn ends or starts. The scene and the whole-run test both use it. ADR-0013 has an amendment: inspecting is allowed only while the enemy turn plays.
 - The 2000-seed and 500-seed comparisons were run again and matched. A short emulated check in Chromium at both sizes, with no console errors, covered inspecting while an enemy walks, a staged move dropped by End Turn, the flashbang hint cleared by End Turn, and a loss.
+
+**2026-12-27, manual check:** the maintainer did it on desktop and iPhone Safari portrait and found no issue.
