@@ -30,3 +30,8 @@
 - After the switch, the old and the new scene were compared over 500 seeds by what they had drawn at every moment something changed. They matched. At each moment of the enemy turn a tap on an enemy, a tile, outside the map, a weapon, Reload or Confirm was sent, and then End Turn: both scenes answered the same, and no tap changed the run state. The comparisons were not kept.
 - Emulated check, not the manual one: the production build ran in Chromium at 1280x800 with a mouse and at 390x664 with touch, on edited run states. The same enemy turn, with two melee aliens and a ranged one near, took 1230 and 1255 ms, against 1244 and 1257 ms in the old build, with the same steps in the same order. Inspecting an enemy and a tile meanwhile, a stunned alien, the Rooftop win and a loss gave the expected states and drawings, with no console errors. How it looks and feels, and Safari itself, were not checked.
 - As before, a turn lost to stun takes no time on screen. If every enemy is stunned, the next player turn starts at once and the grey is gone.
+
+**2026-12-27, after the code review of the whole spec:** play is unchanged.
+
+- `choiceAfterConsequence` in `src/ui/player-choice.ts` now decides what is selected and staged when the player turn ends or starts. The scene and the whole-run test both use it. ADR-0013 has an amendment: inspecting is allowed only while the enemy turn plays.
+- The 2000-seed and 500-seed comparisons were run again and matched. A short emulated check in Chromium at both sizes, with no console errors, covered inspecting while an enemy walks, a staged move dropped by End Turn, the flashbang hint cleared by End Turn, and a loss.

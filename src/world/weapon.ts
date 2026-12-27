@@ -39,6 +39,11 @@ export function loadWeapons(): Weapon[] {
   return cached;
 }
 
+/** Whether a weapon reaches past adjacent tiles. False for unknown ids. */
+export function isRangedWeapon(id: string): boolean {
+  return (getWeapon(id)?.range ?? 1) > 1;
+}
+
 /** Look up a weapon by id; returns `null` for unknown ids. */
 export function getWeapon(id: string): Weapon | null {
   return loadWeapons().find((w) => w.id === id) ?? null;

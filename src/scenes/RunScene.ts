@@ -59,6 +59,7 @@ import {
   DEFAULT_CHOICE,
   type Tap,
   choiceAfterAction,
+  choiceAfterConsequence,
   tapResult,
 } from "../ui/player-choice";
 import {
@@ -68,13 +69,14 @@ import {
   playerOptions,
 } from "../ui/player-options";
 import {
+  PROTAGONIST_ID,
   type RunState,
   createRunState,
   enemyTiles,
   moveCost,
   putWeaponInHand,
 } from "../systems/run-state";
-import { getWeapon } from "../world/weapon";
+import { isRangedWeapon } from "../world/weapon";
 
 const TILE_SIZE = viewport.TILE_SIZE;
 const HUD_HEIGHT = viewport.HUD_HEIGHT;
@@ -728,6 +730,7 @@ export class RunScene extends Phaser.Scene {
     }
     const before = this.state;
     this.state = next.state;
+    this.choice = choiceAfterConsequence(this.choice, next);
     const duration = this.show(next, before);
     if (duration === 0) this.play(rest);
     else this.time.delayedCall(duration, () => this.play(rest));
@@ -740,15 +743,16 @@ export class RunScene extends Phaser.Scene {
   private show(consequence: Consequence, before: RunState): number {
     switch (consequence.kind) {
       case "step":
-        return consequence.unitId === "protagonist"
+        return consequence.actorId === PROTAGONIST_ID
           ? this.showProtagonistStep(consequence)
           : this.showEnemyStep();
       case "attack":
-        return consequence.attackerId === "protagonist"
+        return consequence.attackerId === PROTAGONIST_ID
           ? this.showProtagonistAttack(consequence, before)
           : this.showEnemyAttack(consequence);
       case "enemy-turn":
-        this.adoptChoice(DEFAULT_CHOICE);
+        this.clearTransientPanelHint();
+        this.refreshPanel();
         this.refreshMarks();
         this.refreshTargeting();
         this.refreshHUD();
@@ -756,9 +760,6 @@ export class RunScene extends Phaser.Scene {
       case "turn-lost":
         this.refreshEnemySprites();
         this.refreshPanel();
-        return 0;
-      case "player-turn":
-        this.adoptChoice(DEFAULT_CHOICE);
         return 0;
       case "flashbang":
         if (consequence.stunned === 0) {
@@ -810,7 +811,7 @@ export class RunScene extends Phaser.Scene {
     const targetSprite = this.enemySprites.get(targetId);
     if (target) {
       // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
-      if ((getWeapon(weaponId)?.range ?? 1) > 1) {
+      if (isRangedWeapon(weaponId)) {
         this.drawShot(before.protagonist.position, target.position);
       }
       if (!hit) {
@@ -841,7 +842,7 @@ export class RunScene extends Phaser.Scene {
     else this.drawMissFloater(position);
     // Spec 0012: the shot line makes it clear which enemy fired.
     const attacker = state.enemies.find((e) => e.id === attackerId);
-    if (attacker && (getWeapon(weaponId)?.range ?? 1) > 1) {
+    if (attacker && isRangedWeapon(weaponId)) {
       this.drawShot(attacker.position, position);
     }
     this.refreshHpBars();

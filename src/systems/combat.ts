@@ -22,8 +22,8 @@ import {
 import type { TilePos } from "../world/grid";
 import { hasLoS } from "../world/los";
 import { nextRoll01 } from "../world/rng";
-import type { RunState } from "./run-state";
-import { pistolApCost } from "./run-state";
+import type { ActorId, RunState } from "./run-state";
+import { PROTAGONIST_ID, pistolApCost } from "./run-state";
 import { type Weapon, getWeapon } from "../world/weapon";
 
 export interface AttackParams {
@@ -31,8 +31,7 @@ export interface AttackParams {
   /** Required when `attackerSide === "enemy"`; identifies the attacking enemy. */
   attackerId?: string;
   weaponId: string;
-  /** `"protagonist"` for player-target, otherwise an enemy id. */
-  targetId: string;
+  targetId: ActorId;
 }
 
 /** Why an attack is refused. */
@@ -85,7 +84,7 @@ function resolveTarget(
   state: RunState,
   targetId: string,
 ): ResolvedActor | null {
-  if (targetId === "protagonist") return state.protagonist;
+  if (targetId === PROTAGONIST_ID) return state.protagonist;
   return state.enemies.find((e) => e.id === targetId) ?? null;
 }
 
@@ -214,7 +213,7 @@ export function commitAttack(
   // Target HP application — only on hit. Misses skip damage, kill, and
   // hypochondriac arming entirely.
   if (hit) {
-    if (params.targetId === "protagonist") {
+    if (params.targetId === PROTAGONIST_ID) {
       const newHP = nextProtagonist.currentHP - damage;
       nextProtagonist = { ...nextProtagonist, currentHP: newHP };
       killed = newHP <= 0;

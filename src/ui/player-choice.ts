@@ -5,6 +5,7 @@
  * scene keeps it, passes taps in, and carries out what comes back.
  */
 
+import type { Consequence } from "../systems/consequences";
 import { type RunState, moveCost } from "../systems/run-state";
 import type { TilePos } from "../world/grid";
 import type { CarriedWeaponId } from "../world/weapon";
@@ -33,7 +34,7 @@ export interface TapResult {
   request: TapRequest | null;
 }
 
-/** The choice when a run starts, and when the player turn ends or starts. */
+/** The protagonist selected, with nothing staged: the choice as a run starts. */
 export const DEFAULT_CHOICE: PlayerChoice = {
   selection: { kind: "protagonist" },
   staged: null,
@@ -95,6 +96,23 @@ export function choiceAfterAction(
     }
     default:
       return { ...DEFAULT_CHOICE, selection: choice.selection };
+  }
+}
+
+/**
+ * The choice once `consequence` is on screen. The player turn ending or
+ * starting resets it; anything else leaves what the player is inspecting.
+ */
+export function choiceAfterConsequence(
+  choice: PlayerChoice,
+  consequence: Consequence,
+): PlayerChoice {
+  switch (consequence.kind) {
+    case "enemy-turn":
+    case "player-turn":
+      return DEFAULT_CHOICE;
+    default:
+      return choice;
   }
 }
 

@@ -9,6 +9,7 @@
 
 import balance from "../data/balance.json";
 import {
+  type AttackRefusal,
   type AttackResult,
   attackApCost,
   attackResult,
@@ -106,9 +107,7 @@ const PIPS: Record<HitChance, number> = {
 };
 
 /** Why the weapon in hand cannot hit an enemy. Other refusals never show. */
-const ATTACK_REFUSAL: Partial<
-  Record<Extract<AttackResult, { ok: false }>["reason"], string>
-> = {
+const ATTACK_REFUSAL: Partial<Record<AttackRefusal, string>> = {
   "insufficient-ap": "not enough AP",
   "no-ammo": "no rounds",
   "out-of-range": "not adjacent",

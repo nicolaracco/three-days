@@ -19,3 +19,7 @@ Decided 2026-12-26, built 2026-12-27 in [spec 0021](../specs/0021-rules-out-of-t
 - Player actions must be refused until playback ends, or they would act on a state the player has not seen. Inspecting is allowed.
 - Sounds and the cause of death can read the same list.
 - The list is a returned value, not an event bus, so [ADR-0002](0002-no-state-framework.md) and [ADR-0012](0012-immutable-run-state.md) still hold.
+
+## Amendments
+
+- 2026-12-27: inspecting is allowed only while the enemy turn plays. While the player's own action plays, every tap on the map or the panel is ignored, as before this decision ([spec 0021](../specs/0021-rules-out-of-the-scene.md), part 3).

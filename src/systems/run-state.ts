@@ -1,9 +1,9 @@
 /**
  * RunState — the player's run-in-progress. Pure reducers; no Phaser.
  *
- * Spec 0003 adds `enemies` and `activeTurn`. The `endTurn` reducer from
- * spec 0002 is generalized into `advanceTurn`, which transitions the cycle
- * in either direction based on the current `activeTurn`.
+ * Spec 0003 adds `enemies` and `activeTurn`. `advanceTurn` only switches
+ * between the player turn and the enemy turn, in either direction. Ending the
+ * player turn, enemy actions included, is `endTurn` in `consequences.ts`.
  *
  * Spec 0010 adds `protagonist.inventory` and `itemsOnMap`, and exposes
  * `useMedkit` / `useFlashbang` reducers that mutate them along with AP
@@ -36,6 +36,11 @@ import type { TraitId } from "../world/trait";
 import type { CarriedWeaponId } from "../world/weapon";
 
 export type ActiveTurn = "player" | "enemy";
+
+/** Whoever moves, attacks or is attacked: `PROTAGONIST_ID` or an enemy's id. */
+export type ActorId = string;
+
+export const PROTAGONIST_ID: ActorId = "protagonist";
 
 /**
  * Spec 0011 — terminal run state. `null` while the run is in progress;
@@ -596,11 +601,22 @@ export function checkRunEnd(state: RunState): RunState {
   return state;
 }
 
+// ----- Whose turn it is (spec 0021) -----
+
+/** Why the player can do nothing at all now. */
+export type TurnRefusal = "not-player-turn" | "run-ended";
+
+/** Null in the player turn of a run that has not ended. */
+export function turnRefusal(state: RunState): TurnRefusal | null {
+  if (state.runEnd !== null) return "run-ended";
+  return state.activeTurn === "player" ? null : "not-player-turn";
+}
+
 // ----- Weapon in hand (spec 0019) -----
 
 export type PutWeaponInHandResult =
   | { ok: true; state: RunState }
-  | { ok: false; reason: "not-player-turn" | "run-ended" };
+  | { ok: false; reason: TurnRefusal };
 
 /**
  * Change the weapon in hand. Free, and allowed even when the weapon cannot
@@ -610,10 +626,8 @@ export function putWeaponInHand(
   state: RunState,
   weaponInHand: CarriedWeaponId,
 ): PutWeaponInHandResult {
-  if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
-  if (state.activeTurn !== "player") {
-    return { ok: false, reason: "not-player-turn" };
-  }
+  const reason = turnRefusal(state);
+  if (reason) return { ok: false, reason };
   return {
     ok: true,
     state: { ...state, protagonist: { ...state.protagonist, weaponInHand } },
