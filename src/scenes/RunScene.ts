@@ -12,6 +12,9 @@
  * marked and what the detail line says. This scene draws the map, `ui/` draws
  * the HUD, panel and overlays, and taps come back here.
  *
+ * Spec 0021: `tapResult` decides what a tap selects, stages or confirms. This
+ * scene passes taps on and carries out what comes back.
+ *
  * Per ADR-0008: tile interaction goes through a single scene-level
  * `pointerdown` handler that calls `pixelToTile`. Tiles are dumb
  * rectangles — no `setInteractive` per tile. Buttons (irregular UI) keep
@@ -32,7 +35,7 @@ import {
   createRotateOverlay,
   createRunEndOverlay,
 } from "../ui/overlays";
-import { type Panel, type PanelButtonId, createPanel } from "../ui/panel";
+import { type Panel, createPanel } from "../ui/panel";
 import { hudContent, runEndText } from "../ui/status-text";
 import { COLOR, MIN_FONT_SIZE } from "../ui/style";
 import { commitAttack } from "../systems/combat";
@@ -53,9 +56,14 @@ import { cameraBounds, exitCaptionRects, mapGrid } from "../ui/map-view";
 import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../ui/orientation";
 import {
-  type ActionId,
+  DEFAULT_CHOICE,
+  type Tap,
+  choiceAfterAction,
+  tapResult,
+} from "../ui/player-choice";
+import {
+  type PlayerChoice,
   type PlayerOptions,
-  type Selection,
   type StagedAction,
   playerOptions,
 } from "../ui/player-options";
@@ -74,7 +82,7 @@ import {
   useMedkit,
 } from "../systems/run-state";
 import { enemyAct } from "../systems/turn";
-import { type CarriedWeaponId, getWeapon } from "../world/weapon";
+import { getWeapon } from "../world/weapon";
 
 const TILE_SIZE = viewport.TILE_SIZE;
 const HUD_HEIGHT = viewport.HUD_HEIGHT;
@@ -131,10 +139,7 @@ const PIP_STRIP_PADDING = 1;
 export class RunScene extends Phaser.Scene {
   private state!: RunState;
   private gridCfg!: GridConfig;
-  private staged: StagedAction | null = null;
-  private selection: Selection = { kind: "protagonist" };
-  /** Spec 0019 — dimmed action just tapped; the detail line says why. */
-  private refusedAction: ActionId | null = null;
+  private choice: PlayerChoice = DEFAULT_CHOICE;
   private isOrientationLocked = false;
   private isAnimating = false;
 
@@ -244,7 +249,7 @@ export class RunScene extends Phaser.Scene {
     this.renderProtagonist();
     this.markPipsLayer = this.add.container(0, 0);
     this.hud = createHud(this, () => this.endTurnAction());
-    this.panel = createPanel(this, (button) => this.tapPanelButton(button));
+    this.panel = createPanel(this, (button) => this.handleTap(button));
     this.rotateOverlay = createRotateOverlay(this);
     this.runEndOverlay = createRunEndOverlay(this);
 
@@ -423,11 +428,7 @@ export class RunScene extends Phaser.Scene {
 
   /** What `playerOptions` offers for the current selection and stage. */
   private options(): PlayerOptions {
-    return playerOptions(this.state, {
-      selection: this.selection,
-      staged: this.staged,
-      refusedAction: this.refusedAction,
-    });
+    return playerOptions(this.state, this.choice);
   }
 
   /** Spec 0019 — ring and hit-chance pips on every enemy that can be hit. */
@@ -530,7 +531,6 @@ export class RunScene extends Phaser.Scene {
 
   private refreshStagedHalo(): void {
     this.stagedLayer.removeAll(true);
-    if (!this.staged) return;
     const tile = this.getStagedTile();
     if (!tile) return;
     const px = tileToPixel(tile, this.gridCfg);
@@ -542,7 +542,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   private getStagedTile(): TilePos | null {
-    const staged = this.staged;
+    const { staged } = this.choice;
     if (!staged) return null;
     if (staged.kind === "move") return staged.pos;
     if (staged.kind === "attack") {
@@ -640,7 +640,7 @@ export class RunScene extends Phaser.Scene {
       weapons,
       actions,
       canConfirm,
-      isAttackStaged: this.staged?.kind === "attack",
+      isAttackStaged: this.choice.staged?.kind === "attack",
       isWaiting: !this.isPlayersMoment,
     });
     this.refreshStagedHalo();
@@ -649,11 +649,6 @@ export class RunScene extends Phaser.Scene {
   // ----- Input handling -----
 
   private handlePointerDown(pointer: Phaser.Input.Pointer): void {
-    if (this.isOrientationLocked) return;
-    if (this.isAnimating) return;
-    // Not `isInputLocked`: taps during the enemy turn may still inspect.
-    if (this.state.runEnd !== null) return;
-    if (this.state.protagonist.currentHP <= 0) return;
     // Reject taps that landed in the screen-space HUD or panel band: these
     // are scrollFactor(0) overlays that obscure whatever map tiles happen
     // to sit beneath them in world space, so pointer.worldY would point at
@@ -667,160 +662,75 @@ export class RunScene extends Phaser.Scene {
         this.gridCfg,
       )
     ) {
-      // ADR-0008: a tap outside any target cancels what is staged.
-      this.select({ kind: "protagonist" });
+      this.handleTap({ kind: "outside-map" });
       return;
     }
-    const tile = pixelToTile(px, this.gridCfg);
-    this.handleTileTap(tile);
+    this.handleTap({ kind: "tile", pos: pixelToTile(px, this.gridCfg) });
   }
 
-  private handleTileTap(tile: TilePos): void {
-    const protagonist = this.state.protagonist.position;
-    const onProtagonist =
-      tile.col === protagonist.col && tile.row === protagonist.row;
-
-    if (onProtagonist) {
-      this.select({ kind: "protagonist" });
-      return;
-    }
-
-    const enemy = this.state.enemies.find(
-      (e) => e.position.col === tile.col && e.position.row === tile.row,
-    );
-    if (enemy) {
-      const isStaged =
-        this.staged?.kind === "attack" && this.staged.targetId === enemy.id;
-      if (isStaged && this.state.activeTurn === "player") {
-        this.commitStagedAttack();
-        return;
-      }
-      // A marked enemy is one the weapon in hand can hit now.
-      const canHit = this.options().marks.some((m) => m.enemyId === enemy.id);
-      this.select(
-        { kind: "enemy", id: enemy.id },
-        canHit ? { kind: "attack", targetId: enemy.id } : null,
-      );
-      return;
-    }
-
-    // During the enemy turn, taps still update the selection (read-only).
-    const canMove =
-      this.state.activeTurn === "player" && moveCost(this.state, tile) !== null;
-    if (
-      canMove &&
-      this.staged?.kind === "move" &&
-      this.staged.pos.col === tile.col &&
-      this.staged.pos.row === tile.row
-    ) {
-      this.commitStagedMove();
-      return;
-    }
-    this.select(
-      { kind: "tile", pos: tile },
-      canMove ? { kind: "move", pos: tile } : null,
-    );
-  }
-
-  /** Select something and replace whatever was staged. */
-  private select(
-    selection: Selection,
-    staged: StagedAction | null = null,
-  ): void {
-    this.selection = selection;
-    this.staged = staged;
-    this.clearPanelMessages();
-    this.refreshPanel();
-  }
-
-  private tapPanelButton(button: PanelButtonId): void {
-    if (this.isInputLocked) return;
-    switch (button.kind) {
-      case "weapon":
-        this.tapWeapon(button.id);
-        break;
-      case "action":
-        this.tapAction(button.id);
-        break;
-      case "confirm":
-        this.confirmStaged();
-        break;
-    }
-  }
-
-  private tapWeapon(id: CarriedWeaponId): void {
-    this.clearPanelMessages();
-    if (id !== this.state.protagonist.weaponInHand) {
-      const result = putWeaponInHand(this.state, id);
+  private handleTap(tap: Tap): void {
+    // Not `isInputLocked`: taps during the enemy turn may still inspect.
+    if (this.isOrientationLocked || this.isAnimating) return;
+    const { choice, request } = tapResult(this.state, this.choice, tap);
+    if (request?.kind === "put-in-hand") {
+      const result = putWeaponInHand(this.state, request.weapon);
       if (!result.ok) return;
       this.state = result.state;
-      this.staged = null;
       this.refreshMarks();
     }
+    this.adoptChoice(choice);
+    if (request?.kind === "act") this.carryOut(request.action);
+  }
+
+  private adoptChoice(choice: PlayerChoice): void {
+    this.choice = choice;
+    this.clearTransientPanelHint();
     this.refreshPanel();
   }
 
-  /** Tap on an action button: explain, stage, or carry out what is staged. */
-  private tapAction(id: ActionId): void {
-    const action = this.options().actions.find((a) => a.id === id);
-    if (!action) return;
-    this.clearPanelMessages();
-    if (action.blocked !== null) {
-      this.refusedAction = action.id;
-    } else if (action.staged) {
-      this.confirmStaged();
-      return;
-    } else {
-      this.staged = { kind: action.id };
-    }
-    this.refreshPanel();
-  }
-
-  /** Drop the refusal and any hint, so the line answers the latest tap. */
-  private clearPanelMessages(): void {
-    this.refusedAction = null;
+  /** So that the detail line answers the latest tap. */
+  private clearTransientPanelHint(): void {
     this.transientPanelHint = null;
     this.transientPanelHintTimer?.remove();
     this.transientPanelHintTimer = null;
   }
 
-  private confirmStaged(): void {
-    if (!this.staged) return;
-    this.clearPanelMessages();
-    switch (this.staged.kind) {
+  private carryOut(action: StagedAction): void {
+    switch (action.kind) {
       case "move":
-        this.commitStagedMove();
+        this.commitStagedMove(action);
         break;
       case "attack":
-        this.commitStagedAttack();
+        this.commitStagedAttack(action);
         break;
       case "reload":
-        this.applyAction(reloadPistol(this.state));
+        this.applyAction(action, reloadPistol(this.state));
         break;
       case "medkit":
-        this.applyAction(useMedkit(this.state));
+        this.applyAction(action, useMedkit(this.state));
         break;
       case "flashbang":
-        this.commitUseFlashbang();
+        this.commitUseFlashbang(action);
         break;
     }
   }
 
   /** Adopt the result of a reload or item, and drop the stage either way. */
   private applyAction(
+    action: StagedAction,
     result: { ok: true; state: RunState } | { ok: false },
   ): void {
     if (result.ok) this.state = result.state;
-    this.staged = null;
+    this.choice = choiceAfterAction(this.state, this.choice, action);
     this.refreshAll();
   }
 
-  private commitUseFlashbang(): void {
+  private commitUseFlashbang(action: StagedAction): void {
     const result = useFlashbang(this.state);
     if (result.ok && result.stunned === 0) {
       this.showTransientPanelHint("No enemies in range");
     }
-    this.applyAction(result);
+    this.applyAction(action, result);
   }
 
   /**
@@ -829,7 +739,7 @@ export class RunScene extends Phaser.Scene {
    * the hint window override it (the user's most recent action wins).
    */
   private showTransientPanelHint(text: string): void {
-    this.clearPanelMessages();
+    this.clearTransientPanelHint();
     this.transientPanelHint = text;
     this.transientPanelHintTimer = this.time.delayedCall(
       TRANSIENT_HINT_MS,
@@ -843,14 +753,12 @@ export class RunScene extends Phaser.Scene {
 
   // ----- Player move -----
 
-  private commitStagedMove(): void {
-    if (this.staged?.kind !== "move") return;
-    if (this.state.activeTurn !== "player") return;
-    if (this.isAnimating) return;
-    const target = this.staged.pos;
-    const result = commitMove(this.state, target);
+  private commitStagedMove(
+    action: Extract<StagedAction, { kind: "move" }>,
+  ): void {
+    const result = commitMove(this.state, action.pos);
     if (!result.ok) return;
-    this.select({ kind: "protagonist" });
+    this.adoptChoice(choiceAfterAction(result.state, this.choice, action));
     this.startPlayerMoveAnimation(result.path, result.state);
   }
 
@@ -969,11 +877,10 @@ export class RunScene extends Phaser.Scene {
 
   // ----- Player attack -----
 
-  private commitStagedAttack(): void {
-    if (this.staged?.kind !== "attack") return;
-    if (this.state.activeTurn !== "player") return;
-    if (this.isAnimating) return;
-    const targetId = this.staged.targetId;
+  private commitStagedAttack(
+    action: Extract<StagedAction, { kind: "attack" }>,
+  ): void {
+    const { targetId } = action;
     const targetBefore = this.state.enemies.find((e) => e.id === targetId);
     const weaponId = this.state.protagonist.weaponInHand;
     const result = commitAttack(this.state, {
@@ -984,10 +891,7 @@ export class RunScene extends Phaser.Scene {
     if (!result.ok || !targetBefore) return;
     this.state = result.state;
     this.isAnimating = true;
-    // A surviving target stays selected with nothing staged.
-    this.select(
-      result.killed ? { kind: "protagonist" } : { kind: "enemy", id: targetId },
-    );
+    this.adoptChoice(choiceAfterAction(this.state, this.choice, action));
     // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
     if ((getWeapon(weaponId)?.range ?? 1) > 1) {
       this.drawShotAnimationFrom(
@@ -1063,7 +967,7 @@ export class RunScene extends Phaser.Scene {
     if (this.isInputLocked) return;
     if (this.state.activeTurn !== "player") return;
     this.state = advanceTurn(this.state);
-    this.select({ kind: "protagonist" });
+    this.adoptChoice(DEFAULT_CHOICE);
     this.refreshMarks();
     this.refreshTargeting();
     this.refreshHUD();
@@ -1095,7 +999,8 @@ export class RunScene extends Phaser.Scene {
     this.state = result.state;
     if (result.kind === "stunned") {
       this.refreshEnemySprites();
-      if (this.selection.kind === "enemy" && this.selection.id === enemyId) {
+      const { selection } = this.choice;
+      if (selection.kind === "enemy" && selection.id === enemyId) {
         this.refreshPanel();
       }
       this.runEnemiesSequentially(enemyIndex + 1);
@@ -1127,7 +1032,7 @@ export class RunScene extends Phaser.Scene {
       }
       this.refreshHpBars();
       this.refreshHUD();
-      if (this.selection.kind === "protagonist") this.refreshPanel();
+      if (this.choice.selection.kind === "protagonist") this.refreshPanel();
       this.time.delayedCall(FLASH_MS, () => {
         if (this.state.protagonist.currentHP <= 0) {
           this.checkAndApplyRunEnd();
@@ -1196,7 +1101,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.state = advanceTurn(this.state);
-    this.select({ kind: "protagonist" });
+    this.adoptChoice(DEFAULT_CHOICE);
     this.refreshAll();
     // Spec 0011: rooftop "survive N turns" win check fires at the start
     // of a fresh player turn; that's right here. Lobby win is checked

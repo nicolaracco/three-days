@@ -55,7 +55,7 @@ export type StagedAction =
   | { kind: ActionId };
 
 /** What the player has chosen so far. None of it is part of the run. */
-export interface PlayerView {
+export interface PlayerChoice {
   selection: Selection;
   staged: StagedAction | null;
   /** The unavailable action the player just tapped, to explain it. */
@@ -148,7 +148,7 @@ const EXIT_NAME: Record<ExitType, string> = {
 
 export function playerOptions(
   state: RunState,
-  view: PlayerView,
+  view: PlayerChoice,
 ): PlayerOptions {
   const actions = actionOptions(state, view.staged);
   return {
@@ -265,7 +265,7 @@ function objective(state: RunState): string {
 
 function detailLine(
   state: RunState,
-  view: PlayerView,
+  view: PlayerChoice,
   actions: ActionOption[],
 ): string {
   const refusal = actions.find((a) => a.id === view.refusedAction)?.blocked;
