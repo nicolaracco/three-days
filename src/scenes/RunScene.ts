@@ -9,8 +9,8 @@
  * white flash on a damaged unit.
  *
  * Spec 0019: `playerOptions` decides what the panel offers, which enemies are
- * marked and what the detail line says. This scene draws the result and sends
- * taps back.
+ * marked and what the detail line says. This scene draws the map, `ui/` draws
+ * the HUD, panel and overlays, and taps come back here.
  *
  * Per ADR-0008: tile interaction goes through a single scene-level
  * `pointerdown` handler that calls `pixelToTile`. Tiles are dumb
@@ -22,10 +22,19 @@
  */
 
 import Phaser from "phaser";
-import balance from "../data/balance.json";
 import viewport from "../data/viewport.json";
 import type { Enemy } from "../world/enemy";
-import { type Rect, actionAreaRects, touchTarget } from "../ui/button-layout";
+import { PANEL_Y } from "../ui/button-layout";
+import { type Hud, createHud } from "../ui/hud";
+import {
+  type RotateOverlay,
+  type RunEndOverlay,
+  createRotateOverlay,
+  createRunEndOverlay,
+} from "../ui/overlays";
+import { type Panel, type PanelButtonId, createPanel } from "../ui/panel";
+import { hudContent, runEndText } from "../ui/status-text";
+import { COLOR, MIN_FONT_SIZE } from "../ui/style";
 import { commitAttack } from "../systems/combat";
 import type { HitChance } from "../systems/cover";
 import {
@@ -45,11 +54,9 @@ import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../ui/orientation";
 import {
   type ActionId,
-  type ActionOption,
   type PlayerOptions,
   type Selection,
   type StagedAction,
-  type WeaponOption,
   playerOptions,
 } from "../ui/player-options";
 import {
@@ -67,20 +74,10 @@ import {
   useMedkit,
 } from "../systems/run-state";
 import { enemyAct } from "../systems/turn";
-import {
-  CARRIED_WEAPON_IDS,
-  type CarriedWeaponId,
-  getWeapon,
-} from "../world/weapon";
-import { addBuildTag } from "./build-tag";
+import { type CarriedWeaponId, getWeapon } from "../world/weapon";
 
 const TILE_SIZE = viewport.TILE_SIZE;
 const HUD_HEIGHT = viewport.HUD_HEIGHT;
-const PANEL_HEIGHT = viewport.PANEL_HEIGHT;
-const PANEL_Y = viewport.WORKING_HEIGHT - PANEL_HEIGHT;
-
-/** Smallest text the player has to read (ADR-0008). */
-const MIN_FONT_SIZE = `${viewport.MIN_TEXT_SIZE}px`;
 
 /** Per-step delay for both player and enemy tile-by-tile movement (ms). */
 const MOVE_STEP_DELAY_MS = 200;
@@ -89,66 +86,10 @@ const FLASH_MS = 200;
 /** Duration the wasted-bang panel hint stays visible before refresh (ms). */
 const TRANSIENT_HINT_MS = 1500;
 
-const COLOR = {
-  sceneBg: "#0a0a0a",
-  floor: 0x2a2a2a,
-  wall: 0x000000,
-  tileBorder: 0x333333,
-  protagonist: 0x4ec1f7,
-  enemyMelee: 0xe57373,
-  reachable: 0x4ec1f7,
-  stagedHaloStroke: 0xffd166,
-  hudBg: 0x111111,
-  panelBg: 0x111111,
-  buttonBg: 0x2a4a3a,
-  buttonBgDisabled: 0x2a2a2a,
-  // Spec 0019: action area. A state is never told by its fill alone.
-  actionBg: 0x3a3a3a,
-  actionBorder: 0x666666,
-  weaponInHandBg: 0x2f5f86,
-  confirmBg: 0x3a6a4a,
-  confirmAttackBg: 0x8a3a3a,
-  pipStrip: 0x000000,
-  pipEmpty: 0x4a4a4a,
-  text: "#ffffff",
-  textDim: "#888888",
-  apLabel: "#ffd166",
-  enemyTurnLabel: "#e57373",
-  hpBarBg: 0x000000,
-  hpBarFg: 0x6abf6a,
-  hpBarFgEnemy: 0xc05050,
-  flash: 0xffffff,
-  // Spec 0009: reuse existing palette entries for exit tiles. Yellow
-  // (apLabel/stagedHaloStroke family) for the stairwell, blue
-  // (protagonist family) for the fire-escape — visually distinct, no
-  // new color introduced.
-  exitStairwell: 0xffd166,
-  exitFireEscape: 0x4ec1f7,
-  exitGateMarker: 0xffd166,
-  // Spec 0010: item glyphs and the stunned-enemy tint. Reuse hpBarFg
-  // green for medkits and stagedHaloStroke yellow for flashbangs.
-  // `enemyStunned` is the muted-grey variant of `enemyMelee` — reads
-  // "out of action" without introducing a third unit color.
-  itemMedkit: 0x6abf6a,
-  itemFlashbang: 0xffd166,
-  enemyStunned: 0x707070,
-} as const;
-
 const EXIT_CAPTION: Record<ExitTile["exitType"], string> = {
   stairwell: "Stairwell — descent",
   "fire-escape": "Fire-escape · Athletic",
 };
-
-/** ADR-0008 — tap area for a button drawn at `width` by `height`. */
-function buttonHitArea(width: number, height: number): Phaser.Geom.Rectangle {
-  const target = touchTarget({ width, height });
-  return new Phaser.Geom.Rectangle(
-    target.x,
-    target.y,
-    target.width,
-    target.height,
-  );
-}
 
 /** Spec 0015 — tier-coded colors for the rings and pips on marked enemies. */
 const TIER_COLOR: Record<HitChance, number> = {
@@ -170,35 +111,6 @@ function tileFillColor(tile: { kind: "floor" | "wall" } | ExitTile): number {
         : COLOR.exitFireEscape;
   }
 }
-
-const WEAPON_LABEL: Record<CarriedWeaponId, string> = {
-  "improvised-melee": "Melee",
-  pistol: "Pistol",
-};
-
-const ACTION_LABEL: Record<ActionId, string> = {
-  reload: "Reload",
-  medkit: "Medkit",
-  flashbang: "Flashbang",
-};
-
-/** A button in the panel's action area (spec 0019). It never moves or hides. */
-interface PanelButton {
-  rect: Phaser.GameObjects.Rectangle;
-  label: Phaser.GameObjects.Text;
-  /** Says "this weapon has a target" without relying on colour. */
-  dot: Phaser.GameObjects.Arc;
-}
-
-interface PanelButtonLook {
-  text: string;
-  fill: number;
-  stroke: { width: number; color: number };
-  dimmed: boolean;
-  dot?: boolean;
-}
-
-const DIMMED_ALPHA = 0.45;
 
 interface HpBar {
   bg: Phaser.GameObjects.Rectangle;
@@ -254,18 +166,8 @@ export class RunScene extends Phaser.Scene {
   private enemySprites: Map<string, Phaser.GameObjects.Shape> = new Map();
   private enemyHpBars: Map<string, HpBar> = new Map();
 
-  private dayTurnText!: Phaser.GameObjects.Text;
-  private objectiveText!: Phaser.GameObjects.Text;
-  private apText!: Phaser.GameObjects.Text;
-  private hpText!: Phaser.GameObjects.Text;
-  private endTurnRect!: Phaser.GameObjects.Rectangle;
-  private endTurnLabelText!: Phaser.GameObjects.Text;
-
-  private detailText!: Phaser.GameObjects.Text;
-  private weaponButtons: PanelButton[] = [];
-  /** Reload, medkit and flashbang, in the order `playerOptions` gives them. */
-  private actionButtons: PanelButton[] = [];
-  private confirmButton!: PanelButton;
+  private hud!: Hud;
+  private panel!: Panel;
   /**
    * Spec 0010: while set, `refreshPanel` renders this instead of the detail
    * line. Cleared by its timer, a new selection or a panel button.
@@ -273,14 +175,8 @@ export class RunScene extends Phaser.Scene {
   private transientPanelHint: string | null = null;
   private transientPanelHintTimer: Phaser.Time.TimerEvent | null = null;
 
-  private orientationOverlay!: Phaser.GameObjects.Container;
-  /**
-   * Spec 0011 — unified run-end overlay (replaces the per-cause death
-   * and escape overlays from earlier specs). Visibility tracks
-   * `state.runEnd !== null`; copy is computed in `showRunEndOverlay`.
-   */
-  private runEndOverlay!: Phaser.GameObjects.Container;
-  private runEndOverlayText!: Phaser.GameObjects.Text;
+  private rotateOverlay!: RotateOverlay;
+  private runEndOverlay!: RunEndOverlay;
   /**
    * Spec 0011 — `init`-stage payload used to skip the procgen Day-1
    * setup and adopt a pre-built `RunState` (the post-`transitionToDay2`
@@ -347,10 +243,10 @@ export class RunScene extends Phaser.Scene {
     this.renderEnemies();
     this.renderProtagonist();
     this.markPipsLayer = this.add.container(0, 0);
-    this.renderHUD();
-    this.renderPanel();
-    this.renderOrientationOverlay();
-    this.renderRunEndOverlay();
+    this.hud = createHud(this, () => this.endTurnAction());
+    this.panel = createPanel(this, (button) => this.tapPanelButton(button));
+    this.rotateOverlay = createRotateOverlay(this);
+    this.runEndOverlay = createRunEndOverlay(this);
 
     // `startFollow` centers the protagonist and Phaser clamps to the bounds at
     // the edges, so HUD and panel always remain visible (ADR-0011).
@@ -478,193 +374,6 @@ export class RunScene extends Phaser.Scene {
     return { bg, fg, baseColor: fgColor };
   }
 
-  private renderHUD(): void {
-    // HUD lives in screen space (scrollFactor 0), so it stays at the top of
-    // the viewport even when the camera scrolls a larger map.
-    this.add
-      .rectangle(0, 0, viewport.WORKING_WIDTH, HUD_HEIGHT, COLOR.hudBg)
-      .setOrigin(0, 0)
-      .setScrollFactor(0);
-
-    // Spec 0020: day and turn, then the objective. `refreshHUD` places the
-    // objective, because the day and turn get wider from turn 10.
-    this.dayTurnText = this.add
-      .text(8, 4, "", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.textDim,
-      })
-      .setScrollFactor(0);
-    this.hpText = this.add
-      .text(8, 24, "", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.text,
-      })
-      .setScrollFactor(0);
-    this.objectiveText = this.add
-      .text(8, 4, "", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.text,
-      })
-      .setScrollFactor(0);
-    this.apText = this.add
-      .text(108, 24, "", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.text,
-      })
-      .setScrollFactor(0);
-
-    // End Turn button — keep its own hit area ≥ 44×44 (visual is smaller)
-    const btnW = 88;
-    const btnH = 28;
-    const btnX = viewport.WORKING_WIDTH - btnW - 8;
-    const btnY = (HUD_HEIGHT - btnH) / 2;
-    this.endTurnRect = this.add
-      .rectangle(btnX, btnY, btnW, btnH, COLOR.buttonBg)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setInteractive(
-        buttonHitArea(btnW, btnH),
-        Phaser.Geom.Rectangle.Contains,
-      );
-    this.endTurnRect.on("pointerdown", () => this.endTurnAction());
-    this.endTurnLabelText = this.add
-      .text(btnX + btnW / 2, btnY + btnH / 2, "End Turn", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.text,
-      })
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0);
-  }
-
-  private renderPanel(): void {
-    // Panel lives in screen space (scrollFactor 0), pinned to the bottom of
-    // the viewport regardless of camera scroll.
-    this.add
-      .rectangle(
-        0,
-        PANEL_Y,
-        viewport.WORKING_WIDTH,
-        PANEL_HEIGHT,
-        COLOR.panelBg,
-      )
-      .setOrigin(0, 0)
-      .setStrokeStyle(1, COLOR.tileBorder)
-      .setScrollFactor(0);
-
-    this.detailText = this.add
-      .text(8, PANEL_Y + 3, "", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.text,
-      })
-      .setScrollFactor(0);
-
-    const rects = actionAreaRects(CARRIED_WEAPON_IDS.length);
-    this.weaponButtons = rects.weapons.map((at, i) =>
-      this.makePanelButton(at, () => this.tapWeapon(CARRIED_WEAPON_IDS[i])),
-    );
-    this.actionButtons = rects.actions.map((at, i) =>
-      this.makePanelButton(at, () => this.tapAction(i)),
-    );
-    this.confirmButton = this.makePanelButton(rects.confirm, () =>
-      this.confirmStaged(),
-    );
-  }
-
-  /** `onTap` runs only while the player may act. */
-  private makePanelButton(at: Rect, onTap: () => void): PanelButton {
-    const rect = this.add
-      .rectangle(at.x, at.y, at.width, at.height, COLOR.actionBg)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setInteractive(
-        buttonHitArea(at.width, at.height),
-        Phaser.Geom.Rectangle.Contains,
-      );
-    rect.on("pointerdown", () => {
-      if (!this.isInputLocked) onTap();
-    });
-    const label = this.add
-      .text(at.x + at.width / 2, at.y + at.height / 2, "", {
-        fontFamily: "monospace",
-        fontSize: MIN_FONT_SIZE,
-        color: COLOR.text,
-        align: "center",
-      })
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0);
-    const dot = this.add
-      .circle(at.x + at.width - 8, at.y + 8, 4, COLOR.enemyMelee)
-      .setScrollFactor(0)
-      .setVisible(false);
-    return { rect, label, dot };
-  }
-
-  private renderOrientationOverlay(): void {
-    const bg = this.add
-      .rectangle(
-        0,
-        0,
-        viewport.WORKING_WIDTH,
-        viewport.WORKING_HEIGHT,
-        0x000000,
-        0.92,
-      )
-      .setOrigin(0, 0);
-    const text = this.add
-      .text(
-        viewport.WORKING_WIDTH / 2,
-        viewport.WORKING_HEIGHT / 2,
-        "Rotate to portrait",
-        {
-          fontFamily: "monospace",
-          fontSize: "20px",
-          color: COLOR.text,
-        },
-      )
-      .setOrigin(0.5, 0.5);
-    this.orientationOverlay = this.add.container(0, 0, [bg, text]);
-    this.orientationOverlay.setDepth(1000).setScrollFactor(0).setVisible(false);
-  }
-
-  /**
-   * Spec 0011 — unified run-end overlay covering both wins and losses.
-   * Replaces the per-cause death/escape overlays from earlier specs.
-   * Copy is computed in `showRunEndOverlay`.
-   */
-  private renderRunEndOverlay(): void {
-    const bg = this.add
-      .rectangle(
-        0,
-        0,
-        viewport.WORKING_WIDTH,
-        viewport.WORKING_HEIGHT,
-        0x000000,
-        0.94,
-      )
-      .setOrigin(0, 0);
-    this.runEndOverlayText = this.add
-      .text(viewport.WORKING_WIDTH / 2, viewport.WORKING_HEIGHT / 2, "", {
-        fontFamily: "monospace",
-        fontSize: "18px",
-        color: COLOR.text,
-        align: "center",
-        wordWrap: { width: viewport.WORKING_WIDTH - 32 },
-      })
-      .setOrigin(0.5, 0.5);
-    this.runEndOverlay = this.add.container(0, 0, [
-      bg,
-      this.runEndOverlayText,
-      addBuildTag(this),
-    ]);
-    this.runEndOverlay.setDepth(1001).setScrollFactor(0).setVisible(false);
-  }
-
   // ----- Refresh routines -----
 
   private refreshAll(): void {
@@ -673,7 +382,6 @@ export class RunScene extends Phaser.Scene {
     this.refreshTargeting();
     this.refreshHpBars();
     this.refreshHUD();
-    this.refreshEndTurnVisual();
     this.refreshItems();
     this.refreshEnemySprites();
     this.refreshPanel();
@@ -846,34 +554,10 @@ export class RunScene extends Phaser.Scene {
   }
 
   private refreshHUD(): void {
-    // The trailing space separates the day and turn from the objective.
-    this.dayTurnText.setText(`D${this.state.currentDay} T${this.state.turn} `);
-    this.objectiveText
-      .setText(this.options().objective)
-      .setX(this.dayTurnText.x + this.dayTurnText.width);
-    // Spec 0015: ammo readout colocated with AP. Compact form:
-    // "AP 4/4 · P 6/6 M1" — shows current pistol ammo + magazines.
-    const p = this.state.protagonist;
-    this.apText.setText(
-      `AP ${p.currentAP}/${p.maxAP} · P ${p.pistolAmmo}/${balance.PISTOL_MAG_SIZE} M${p.pistolMagazines}`,
-    );
-    this.hpText.setText(`HP ${Math.max(0, p.currentHP)}/${p.maxHP}`);
-  }
-
-  /** Spec 0020: the button also says whose turn it is. */
-  private refreshEndTurnVisual(): void {
-    const isEnemyTurn = this.state.activeTurn === "enemy";
-    const disabled = isEnemyTurn || this.state.protagonist.currentHP <= 0;
-    this.endTurnRect.setFillStyle(
-      disabled ? COLOR.buttonBgDisabled : COLOR.buttonBg,
-    );
-    if (isEnemyTurn) {
-      this.endTurnLabelText.setText("Enemy").setColor(COLOR.enemyTurnLabel);
-    } else {
-      this.endTurnLabelText
-        .setText("End Turn")
-        .setColor(disabled ? COLOR.textDim : COLOR.text);
-    }
+    this.hud.show({
+      ...hudContent(this.state),
+      objective: this.options().objective,
+    });
   }
 
   private refreshEnemySprites(): void {
@@ -947,67 +631,19 @@ export class RunScene extends Phaser.Scene {
     this.enemyHpBars.get(enemyId)?.fg.setSize(0, HP_BAR_HEIGHT);
   }
 
-  /** Redraw the detail line, the action area and the staged outline. */
+  /** Redraw the panel and the staged outline. */
   private refreshPanel(): void {
-    const options = this.options();
-    // Spec 0010: a live transient hint (a wasted flashbang) comes first.
-    this.detailText.setText(this.transientPanelHint ?? options.detail);
-    options.weapons.forEach((weapon, i) =>
-      this.drawWeaponButton(this.weaponButtons[i], weapon),
-    );
-    options.actions.forEach((action, i) =>
-      this.drawActionButton(this.actionButtons[i], action),
-    );
-    this.drawPanelButton(this.confirmButton, {
-      text: "Confirm",
-      fill:
-        this.staged?.kind === "attack"
-          ? COLOR.confirmAttackBg
-          : COLOR.confirmBg,
-      stroke: { width: 1, color: COLOR.actionBorder },
-      dimmed: !options.canConfirm,
+    const { weapons, actions, canConfirm, detail } = this.options();
+    this.panel.show({
+      // Spec 0010: a live transient hint (a wasted flashbang) comes first.
+      detail: this.transientPanelHint ?? detail,
+      weapons,
+      actions,
+      canConfirm,
+      isAttackStaged: this.staged?.kind === "attack",
+      isWaiting: !this.isPlayersMoment,
     });
     this.refreshStagedHalo();
-  }
-
-  private drawWeaponButton(button: PanelButton, weapon: WeaponOption): void {
-    const isHighlighted =
-      weapon.hasTarget && !weapon.inHand && this.isPlayersMoment;
-    const rounds = weapon.rounds
-      ? ` · ${weapon.rounds.left}/${weapon.rounds.capacity}`
-      : "";
-    let stroke = { width: 1, color: COLOR.actionBorder as number };
-    if (weapon.inHand) stroke = { width: 3, color: COLOR.protagonist };
-    else if (isHighlighted) stroke = { width: 2, color: COLOR.enemyMelee };
-    this.drawPanelButton(button, {
-      text: `${WEAPON_LABEL[weapon.id]}\n${weapon.cost} AP${rounds}`,
-      fill: weapon.inHand ? COLOR.weaponInHandBg : COLOR.actionBg,
-      stroke,
-      dimmed: false,
-      dot: isHighlighted,
-    });
-  }
-
-  private drawActionButton(button: PanelButton, action: ActionOption): void {
-    this.drawPanelButton(button, {
-      text: `${ACTION_LABEL[action.id]}\n${action.cost} AP ×${action.count}`,
-      fill: COLOR.actionBg,
-      stroke: action.staged
-        ? { width: 3, color: COLOR.stagedHaloStroke }
-        : { width: 1, color: COLOR.actionBorder },
-      dimmed: action.blocked !== null,
-    });
-  }
-
-  private drawPanelButton(button: PanelButton, look: PanelButtonLook): void {
-    // The whole area dims while the player has to wait.
-    const alpha = look.dimmed || !this.isPlayersMoment ? DIMMED_ALPHA : 1;
-    button.rect
-      .setFillStyle(look.fill)
-      .setStrokeStyle(look.stroke.width, look.stroke.color)
-      .setAlpha(alpha);
-    button.label.setText(look.text).setAlpha(alpha);
-    button.dot.setVisible(look.dot ?? false);
   }
 
   // ----- Input handling -----
@@ -1097,6 +733,21 @@ export class RunScene extends Phaser.Scene {
     this.refreshPanel();
   }
 
+  private tapPanelButton(button: PanelButtonId): void {
+    if (this.isInputLocked) return;
+    switch (button.kind) {
+      case "weapon":
+        this.tapWeapon(button.id);
+        break;
+      case "action":
+        this.tapAction(button.id);
+        break;
+      case "confirm":
+        this.confirmStaged();
+        break;
+    }
+  }
+
   private tapWeapon(id: CarriedWeaponId): void {
     this.clearPanelMessages();
     if (id !== this.state.protagonist.weaponInHand) {
@@ -1110,8 +761,8 @@ export class RunScene extends Phaser.Scene {
   }
 
   /** Tap on an action button: explain, stage, or carry out what is staged. */
-  private tapAction(index: number): void {
-    const action = this.options().actions[index];
+  private tapAction(id: ActionId): void {
+    const action = this.options().actions.find((a) => a.id === id);
     if (!action) return;
     this.clearPanelMessages();
     if (action.blocked !== null) {
@@ -1312,30 +963,8 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.state = next;
-    this.showRunEndOverlay();
+    this.runEndOverlay.show(runEndText(next));
     this.refreshAll();
-  }
-
-  /** Spec 0011 — compose and show the run-end summary copy. */
-  private showRunEndOverlay(): void {
-    if (this.state.runEnd === null) return;
-    const turn = this.state.turn;
-    const day2Label =
-      this.state.day2MapKey === "lobby"
-        ? "Lobby"
-        : this.state.day2MapKey === "rooftop"
-          ? "Rooftop"
-          : null;
-    let body: string;
-    if (this.state.runEnd.kind === "won") {
-      body = `You survived\nDay 2 · ${day2Label} · Turn ${turn}`;
-    } else if (this.state.currentDay === 2 && day2Label !== null) {
-      body = `You died\nDay 2 · ${day2Label} · Turn ${turn}`;
-    } else {
-      body = `You died\nDay 1 · Turn ${turn}`;
-    }
-    this.runEndOverlayText.setText(`${body}\n\nRefresh to play another run`);
-    this.runEndOverlay.setVisible(true);
   }
 
   // ----- Player attack -----
@@ -1436,7 +1065,6 @@ export class RunScene extends Phaser.Scene {
     this.state = advanceTurn(this.state);
     this.select({ kind: "protagonist" });
     this.refreshMarks();
-    this.refreshEndTurnVisual();
     this.refreshTargeting();
     this.refreshHUD();
     this.startEnemyTurnLoop();
@@ -1585,6 +1213,6 @@ export class RunScene extends Phaser.Scene {
       isPortrait: this.scale.isPortrait,
       hasCoarsePointer: window.matchMedia("(pointer: coarse)").matches,
     });
-    this.orientationOverlay.setVisible(this.isOrientationLocked);
+    this.rotateOverlay.setVisible(this.isOrientationLocked);
   }
 }

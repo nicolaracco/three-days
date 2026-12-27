@@ -12,7 +12,7 @@
 
 import Phaser from "phaser";
 import viewport from "../data/viewport.json";
-import { addBuildTag } from "./build-tag";
+import { addBuildTag } from "../ui/build-tag";
 import { type Trait, type TraitId, loadTraits } from "../world/trait";
 
 const TRAIT_PICK_LIMIT = 2;

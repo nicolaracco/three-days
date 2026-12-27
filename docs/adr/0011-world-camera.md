@@ -42,7 +42,7 @@ Tile rendering, pathfinding, enemy logic, and any other game code remain in worl
 ## Verification
 
 - `src/scenes/RunScene.ts` calls `this.cameras.main.setBounds(...)` and `this.cameras.main.startFollow(this.protagonistSprite, ...)` in `create()`.
-- `rg "setScrollFactor\(0\)" src/scenes/` returns at least one hit per HUD element, panel element, action button, and full-screen overlay container in every scene that uses world coordinates. A reviewer who removes any of those lines and runs the game on a map larger than the viewport must see UI drift with the camera.
+- `rg "setScrollFactor\(" src/` finds one call, in `ui/pin-to-screen.ts`, and the HUD, the panel and both overlays are each built with `pinToScreen`.
 - The scene-level `pointerdown` handler rejects pointer events outside the screen-space map band (`pointer.y < HUD_HEIGHT || pointer.y >= PANEL_Y`) **before** calling `pixelToTile`. Verifiable with a unit test on the handler or by play-testing a tap on the End Turn button while scrolled.
 - Manual play-test (per ADR-0008 + ADR-0009) on iPhone Safari portrait: walk the protagonist from one edge of a multi-chunk map to the other; HUD and panel must stay pinned; tapping buttons in either band must hit the buttons, not a tile beneath them.
 
@@ -63,5 +63,5 @@ Tile rendering, pathfinding, enemy logic, and any other game code remain in worl
 **2026-12-26, multi-camera review** ([ticket 11](../../.scratch/as-built-audit/issues/11-empty-ui-and-procgen-layers.md)):
 
 - One camera stays. With a UI camera, each camera must be told what to ignore, including every short-lived shot line and MISS label, so the same mistake moves to the map side. A separate UI scene would have to share state and taps with `RunScene`.
-- Decided, not built yet: each interface part becomes one container that sets the scroll factor once ([ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md)).
-- Correction to "Containers receive the call once; that suffices for their children": this is true for drawing only. Phaser tests taps against each child's own scroll factor, so a container with buttons must apply it to its children too.
+- Each interface part is one container, pinned once by `pinToScreen` in `ui/` ([ticket 18](../../.scratch/as-built-audit/issues/18-move-interface-out-of-run-scene.md)).
+- Correction to "Containers receive the call once; that suffices for their children": this is true for drawing only. Phaser tests taps against each child's own scroll factor, so a container with buttons must apply it to its children too. `Container.setScrollFactor(0, 0, true)` does not: Phaser 3.90 skips every child whose scroll factor was never set. `pinToScreen` sets each one itself.
