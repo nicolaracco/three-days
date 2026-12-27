@@ -1,5 +1,9 @@
 # DEVLOG — Three Days
 
+## 2026-12-27 — One place to ask about the map
+
+Spec 0022 is built, apart from the manual check: the map now answers questions about its tiles, and one search serves the protagonist, the aliens and the map generator. Without Athletic, a move goes around the closed fire escape when there is a way and enough AP, instead of being refused. Old and new code were compared over thousands of generated maps, and nothing else changed for the protagonist or the melee aliens. The surprise was on the Rooftop: a ranged alien that has already shot now spends its spare step going up where it used to go right, so the shooters drift towards the top wall. The spec allows it, but it needs a look in play. **Next:** the manual check on desktop and iPhone, then the Day 1 generation spec.
+
 ## 2026-12-27 — The rules leave the scene
 
 Spec 0021 is built: confirming an action or ending the turn now returns everything that follows, in order, and `RunScene` only plays it back. What a tap selects, stages or confirms is also decided outside the scene, so a test can play a whole run from Day 1 to its end with nothing but taps and End Turn. The one change for the player is that a pistol with rounds left can be reloaded, and the panel says how many will be lost. The surprise was how exactly play could be held still: 2,000 seeds played with the old and the new code gave the same states. The maintainer checked it on desktop and iPhone. **Next:** spec 0022, map questions and search.
