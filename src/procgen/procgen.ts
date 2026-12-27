@@ -23,7 +23,13 @@ import {
 } from "./chunk";
 import type { TilePos } from "../world/grid";
 import type { Item } from "../world/item";
-import type { Day1Map, ExitTile, Tile } from "../world/map";
+import {
+  type Day1Map,
+  type ExitTile,
+  type Tile,
+  allTiles,
+  isWalkable,
+} from "../world/map";
 import type { Rng } from "../world/rng";
 
 const RETRY_CAP = 10;
@@ -276,13 +282,7 @@ function pickExits(result: StitchResult, rng: Rng): PickedExit[] {
 }
 
 function countExits(map: Day1Map): number {
-  let n = 0;
-  for (const row of map.tiles) {
-    for (const tile of row) {
-      if (tile.kind === "exit") n++;
-    }
-  }
-  return n;
+  return allTiles(map).filter(({ tile }) => tile.kind === "exit").length;
 }
 
 /**
@@ -409,23 +409,16 @@ function liftToMapTile(t: ChunkTile): Tile {
  * `from`. Spec 0009: exits are walkable.
  */
 export function isFullyConnected(map: Day1Map, from: TilePos): boolean {
-  let totalWalkable = 0;
-  for (const row of map.tiles) {
-    for (const tile of row) {
-      if (tile.kind === "floor" || tile.kind === "exit") totalWalkable++;
-    }
-  }
+  const totalWalkable = allTiles(map).filter(({ pos }) =>
+    isWalkable(map, pos),
+  ).length;
   if (totalWalkable === 0) return true;
 
   const visited = new Set<string>();
   const queue: TilePos[] = [];
 
   const push = (p: TilePos): void => {
-    if (p.col < 0 || p.col >= map.width || p.row < 0 || p.row >= map.height) {
-      return;
-    }
-    const kind = map.tiles[p.row][p.col].kind;
-    if (kind !== "floor" && kind !== "exit") return;
+    if (!isWalkable(map, p)) return;
     const key = `${p.col},${p.row}`;
     if (visited.has(key)) return;
     visited.add(key);

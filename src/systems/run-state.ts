@@ -27,7 +27,9 @@ import {
   type Day1Map,
   type Day2MapKey,
   type ExitType,
+  isGateClosed,
   loadDay2Map,
+  tileAt,
 } from "../world/map";
 import { bfs } from "../world/pathfind";
 import { generateMap } from "../procgen/procgen";
@@ -306,12 +308,7 @@ export function planMove(state: RunState, target: TilePos): PlanMoveResult {
   if (state.runEnd !== null) return { ok: false, reason: "run-ended" };
   const blocked = enemyTiles(state);
   // Off-map?
-  if (
-    target.col < 0 ||
-    target.col >= state.map.width ||
-    target.row < 0 ||
-    target.row >= state.map.height
-  ) {
+  if (tileAt(state.map, target) === null) {
     return { ok: false, reason: "off-map" };
   }
   // Target on an enemy or otherwise blocked?
@@ -332,13 +329,8 @@ export function planMove(state: RunState, target: TilePos): PlanMoveResult {
   // Walls have already filtered the BFS; only exit tiles can carry a
   // gate. Check every tile along the path, not just the destination,
   // so the player can't sneak through a gate by overshooting.
-  if (!state.traits.includes("athletic")) {
-    for (const t of path) {
-      const tile = state.map.tiles[t.row]?.[t.col];
-      if (tile && tile.kind === "exit" && tile.traitGate === "athletic") {
-        return { ok: false, reason: "gated" };
-      }
-    }
+  if (path.some((t) => isGateClosed(state.map, t, state.traits))) {
+    return { ok: false, reason: "gated" };
   }
   return { ok: true, path, cost };
 }

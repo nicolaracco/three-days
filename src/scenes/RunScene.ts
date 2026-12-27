@@ -51,7 +51,12 @@ import {
 } from "../world/grid";
 import { hasLoS } from "../world/los";
 import type { TraitId } from "../world/trait";
-import type { ExitTile, ExitType } from "../world/map";
+import {
+  type ExitTile,
+  type ExitType,
+  allTiles,
+  isWalkable,
+} from "../world/map";
 import { cameraBounds, exitCaptionRects, mapGrid } from "../ui/map-view";
 import { reachableTiles } from "../systems/movement";
 import { isRotationRequired } from "../ui/orientation";
@@ -267,20 +272,17 @@ export class RunScene extends Phaser.Scene {
 
   private renderMap(): void {
     const exits: ExitTile[] = [];
-    for (let row = 0; row < this.state.map.height; row++) {
-      for (let col = 0; col < this.state.map.width; col++) {
-        const tile = this.state.map.tiles[row][col];
-        const px = tileToPixel({ col, row }, this.gridCfg);
-        const fill = tileFillColor(tile);
-        this.add
-          .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, fill)
-          .setOrigin(0, 0)
-          .setStrokeStyle(1, COLOR.tileBorder);
-        if (tile.kind === "exit") {
-          exits.push(tile);
-          if (tile.traitGate === "athletic") {
-            this.add.circle(px.x + 6, px.y + 6, 3, COLOR.exitGateMarker);
-          }
+    for (const { pos, tile } of allTiles(this.state.map)) {
+      const px = tileToPixel(pos, this.gridCfg);
+      const fill = tileFillColor(tile);
+      this.add
+        .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, fill)
+        .setOrigin(0, 0)
+        .setStrokeStyle(1, COLOR.tileBorder);
+      if (tile.kind === "exit") {
+        exits.push(tile);
+        if (tile.traitGate === "athletic") {
+          this.add.circle(px.x + 6, px.y + 6, 3, COLOR.exitGateMarker);
         }
       }
     }
@@ -401,23 +403,20 @@ export class RunScene extends Phaser.Scene {
     if (rangedEnemies.length === 0) return;
     const seen = new Set<string>();
     for (const enemy of rangedEnemies) {
-      for (let row = 0; row < this.state.map.height; row++) {
-        for (let col = 0; col < this.state.map.width; col++) {
-          const tile = this.state.map.tiles[row][col];
-          if (tile.kind !== "floor" && tile.kind !== "exit") continue;
-          const key = `${col},${row}`;
-          if (seen.has(key)) continue;
-          if (col === enemy.position.col && row === enemy.position.row) {
-            continue;
-          }
-          if (!hasLoS(enemy.position, { col, row }, this.state.map)) continue;
-          seen.add(key);
-          const px = tileToPixel({ col, row }, this.gridCfg);
-          const overlay = this.add
-            .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.enemyMelee, 0.15)
-            .setOrigin(0, 0);
-          this.losConesLayer.add(overlay);
+      for (const { pos } of allTiles(this.state.map)) {
+        if (!isWalkable(this.state.map, pos)) continue;
+        const key = `${pos.col},${pos.row}`;
+        if (seen.has(key)) continue;
+        if (pos.col === enemy.position.col && pos.row === enemy.position.row) {
+          continue;
         }
+        if (!hasLoS(enemy.position, pos, this.state.map)) continue;
+        seen.add(key);
+        const px = tileToPixel(pos, this.gridCfg);
+        const overlay = this.add
+          .rectangle(px.x, px.y, TILE_SIZE, TILE_SIZE, COLOR.enemyMelee, 0.15)
+          .setOrigin(0, 0);
+        this.losConesLayer.add(overlay);
       }
     }
   }

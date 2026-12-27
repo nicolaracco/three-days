@@ -12,7 +12,7 @@ import {
   type TilePos,
   tileToPixel,
 } from "../world/grid";
-import type { Day1Map, ExitType } from "../world/map";
+import { type Day1Map, type ExitType, allTiles } from "../world/map";
 
 const MAP_AREA_HEIGHT = viewport.MAP_AREA_BOTTOM - viewport.MAP_AREA_TOP;
 
@@ -110,11 +110,7 @@ function overlaps(a: Rect, b: Rect): boolean {
 
 /** Every exit on the map, top row first. */
 function exitsOf(map: Day1Map): { exitType: ExitType; pos: TilePos }[] {
-  return map.tiles.flatMap((tiles, row) =>
-    tiles.flatMap((tile, col) =>
-      tile.kind === "exit"
-        ? [{ exitType: tile.exitType, pos: { col, row } }]
-        : [],
-    ),
+  return allTiles(map).flatMap(({ pos, tile }) =>
+    tile.kind === "exit" ? [{ exitType: tile.exitType, pos }] : [],
   );
 }
