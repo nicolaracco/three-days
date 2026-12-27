@@ -15,6 +15,7 @@
 import { commitAttack } from "./combat";
 import type { TilePos } from "../world/grid";
 import { hasLoS } from "../world/los";
+import { isWalkable } from "../world/map";
 import { bfs } from "../world/pathfind";
 import { PROTAGONIST_ID, type RunState } from "./run-state";
 
@@ -109,8 +110,6 @@ function enemyStepTowardLoS(state: RunState, enemyId: string): EnemyStepResult {
   const blocked = tilesOfOtherEnemies(state, enemyId);
   const player = state.protagonist.position;
   const map = state.map;
-  const width = map.width;
-  const height = map.height;
   const startKey = `${enemy.position.col},${enemy.position.row}`;
   const visited = new Set<string>([startKey]);
   const cameFrom = new Map<string, TilePos>();
@@ -132,17 +131,9 @@ function enemyStepTowardLoS(state: RunState, enemyId: string): EnemyStepResult {
       [0, -1],
     ] as const) {
       const next: TilePos = { col: cur.col + dc, row: cur.row + dr };
-      if (
-        next.col < 0 ||
-        next.col >= width ||
-        next.row < 0 ||
-        next.row >= height
-      )
-        continue;
       const k = `${next.col},${next.row}`;
       if (visited.has(k)) continue;
-      const tile = map.tiles[next.row][next.col];
-      if (tile.kind !== "floor" && tile.kind !== "exit") continue;
+      if (!isWalkable(map, next)) continue;
       if (next.col === player.col && next.row === player.row) continue;
       if (blocked.some((b) => b.col === next.col && b.row === next.row))
         continue;

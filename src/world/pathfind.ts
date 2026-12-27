@@ -11,7 +11,7 @@
  */
 
 import type { TilePos } from "./grid";
-import type { Day1Map } from "./map";
+import { type Day1Map, isWalkable } from "./map";
 
 const DIRECTIONS: ReadonlyArray<{ dCol: number; dRow: number }> = [
   { dCol: 0, dRow: -1 },
@@ -28,16 +28,6 @@ function isBlocked(t: TilePos, blocked: TilePos[]): boolean {
   return blocked.some((b) => b.col === t.col && b.row === t.row);
 }
 
-function isWalkable(t: TilePos, map: Day1Map): boolean {
-  if (t.col < 0 || t.col >= map.width || t.row < 0 || t.row >= map.height) {
-    return false;
-  }
-  const kind = map.tiles[t.row][t.col].kind;
-  // Spec 0009: exits are walkable. Stepping onto one ends the run; that
-  // higher-level effect is the scene's concern, not pathfind's.
-  return kind === "floor" || kind === "exit";
-}
-
 /**
  * Shortest 4-connected path from `from` to `to` on `map`, avoiding `blocked`.
  *
@@ -51,7 +41,7 @@ export function bfs(
   blocked: TilePos[],
 ): TilePos[] | null {
   if (isBlocked(from, blocked)) return null;
-  if (!isWalkable(from, map) || !isWalkable(to, map)) return null;
+  if (!isWalkable(map, from) || !isWalkable(map, to)) return null;
   if (from.col === to.col && from.row === to.row) return [from];
 
   const visited = new Set<string>([key(from)]);
@@ -67,7 +57,7 @@ export function bfs(
       };
       const k = key(next);
       if (visited.has(k)) continue;
-      if (!isWalkable(next, map)) continue;
+      if (!isWalkable(map, next)) continue;
       // The destination tile is allowed even if listed in `blocked` (callers
       // sometimes want a path *to* the blocking entity, e.g. enemy AI
       // pathing toward the protagonist's tile). Intermediate blocks are not.

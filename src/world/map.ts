@@ -10,6 +10,10 @@
  * the `Day1Map` shape (no rename — the slight name mismatch is delib-
  * erate scope discipline) but embed their enemies inline rather than
  * relying on `loadDay1Enemies`.
+ *
+ * Spec 0022 adds the questions about a map: `tileAt`, `isWalkable`,
+ * `isGateClosed` and `allTiles`. Only code that builds a map touches `tiles`;
+ * everything else asks these.
  */
 
 import balance from "../data/balance.json";
@@ -19,6 +23,7 @@ import day2RooftopJson from "../data/day2/rooftop.json";
 import type { Enemy } from "./enemy";
 import type { TilePos } from "./grid";
 import type { Item, ItemKind } from "./item";
+import type { TraitId } from "./trait";
 
 export interface FloorTile {
   kind: "floor";
@@ -64,6 +69,41 @@ export interface Day1Map {
    * covered. Authored per chunk for Day 1 and inline for Day 2.
    */
   coverTiles: TilePos[];
+}
+
+/** The tile at `pos`, or null when `pos` is off the map. */
+export function tileAt(map: Day1Map, pos: TilePos): Tile | null {
+  return map.tiles[pos.row]?.[pos.col] ?? null;
+}
+
+/**
+ * Whether a unit can stand at `pos`: a floor or an exit, never off the map.
+ * Trait gates are not considered, because enemies ignore them.
+ */
+export function isWalkable(map: Day1Map, pos: TilePos): boolean {
+  const kind = tileAt(map, pos)?.kind;
+  return kind === "floor" || kind === "exit";
+}
+
+/** Whether a trait gate at `pos` is closed to a protagonist with `traits`. */
+export function isGateClosed(
+  map: Day1Map,
+  pos: TilePos,
+  traits: readonly TraitId[],
+): boolean {
+  const tile = tileAt(map, pos);
+  return (
+    tile?.kind === "exit" &&
+    tile.traitGate !== null &&
+    !traits.includes(tile.traitGate)
+  );
+}
+
+/** Every tile with its position, row by row from the top. */
+export function allTiles(map: Day1Map): { pos: TilePos; tile: Tile }[] {
+  return map.tiles.flatMap((tiles, row) =>
+    tiles.map((tile, col) => ({ pos: { col, row }, tile })),
+  );
 }
 
 /**

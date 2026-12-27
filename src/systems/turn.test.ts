@@ -1,6 +1,8 @@
 import { test, expect, describe } from "bun:test";
 import { loadDay1Enemies } from "../world/enemy";
+import type { TilePos } from "../world/grid";
 import { loadDay1Map } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import { advanceTurn, createRunStateFromMap, type RunState } from "./run-state";
 import { enemyAct, enemyStep } from "./turn";
 
@@ -156,6 +158,18 @@ describe("enemyAct ranged behavior (spec 0012)", () => {
     };
   }
 
+  /** The ranged enemy at `position` on a drawn map, the protagonist on `@`. */
+  function rangedOn(drawing: string, position: TilePos): RunState {
+    const base = rangedFixture();
+    const map = mapFromDrawing(drawing);
+    return {
+      ...base,
+      map,
+      protagonist: { ...base.protagonist, position: map.start },
+      enemies: base.enemies.map((e) => ({ ...e, position })),
+    };
+  }
+
   test("attacks when LoS is clear and AP is sufficient", () => {
     const state = withProtagonistRelativeToEnemy(rangedFixture(), 0, -5);
     const result = enemyAct(state, state.enemies[0].id);
@@ -165,36 +179,38 @@ describe("enemyAct ranged behavior (spec 0012)", () => {
   });
 
   test("with no LoS but a reachable LoS tile, the enemy moves toward it", () => {
-    // Place a wall directly between enemy and player. Enemy must move
-    // to a tile that has LoS around the wall to fire next turn.
-    const base = withProtagonistRelativeToEnemy(rangedFixture(), 0, -5);
-    const tiles = base.map.tiles.map((row) => row.slice());
-    // The enemy is at (5,11); player at (5,6). Block (5,8) and (5,9)
-    // and (5,10) so the direct line is blocked. Going around (col 4 or 6)
-    // restores LoS.
-    tiles[8][5] = { kind: "wall" };
-    tiles[9][5] = { kind: "wall" };
-    tiles[10][5] = { kind: "wall" };
-    const state: RunState = {
-      ...base,
-      map: { ...base.map, tiles },
-    };
+    // The direct line is blocked. Going around either side restores LoS.
+    const state = rangedOn(
+      `
+        .@.
+        ...
+        .#.
+        .#.
+        .#.
+        ...
+        ...
+      `,
+      { col: 1, row: 5 },
+    );
     const result = enemyAct(state, "alien-1");
     expect(result.kind).toBe("moved");
     if (result.kind !== "moved") throw new Error("unreachable");
-    // Moved to a side tile (col 4 or col 6, still row 11).
-    expect(result.to.row).toBe(11);
-    expect([4, 6]).toContain(result.to.col);
+    // Moved to a side tile, still on row 5.
+    expect(result.to.row).toBe(5);
+    expect([0, 2]).toContain(result.to.col);
   });
 
   test("is idle when every neighbouring tile is blocked", () => {
-    const base = withProtagonistRelativeToEnemy(rangedFixture(), 0, -2);
-    const tiles = base.map.tiles.map((row) => row.slice());
-    tiles[10][5] = { kind: "wall" }; // also blocks line of sight
-    tiles[12][5] = { kind: "wall" };
-    tiles[11][4] = { kind: "wall" };
-    tiles[11][6] = { kind: "wall" };
-    const state: RunState = { ...base, map: { ...base.map, tiles } };
+    // The wall above also blocks line of sight.
+    const state = rangedOn(
+      `
+        .@.
+        .#.
+        #.#
+        .#.
+      `,
+      { col: 1, row: 2 },
+    );
     expect(enemyAct(state, "alien-1")).toEqual({
       kind: "idle",
       state,

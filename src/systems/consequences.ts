@@ -9,7 +9,7 @@
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
 import { type ItemKind, pickupItemAt } from "../world/item";
-import type { ExitType } from "../world/map";
+import { type ExitType, tileAt } from "../world/map";
 import { type AttackRefusal, commitAttack } from "./combat";
 import {
   type ActorId,
@@ -139,8 +139,8 @@ function move(state: RunState, target: TilePos): ActionResult {
     current = collected;
     consequences.push({ kind: "pickup", item: picked, state: current });
   }
-  const tile = current.map.tiles[target.row][target.col];
-  if (tile.kind === "exit" && current.currentDay === 1) {
+  const tile = tileAt(current.map, target);
+  if (tile?.kind === "exit" && current.currentDay === 1) {
     const { exitType } = tile;
     consequences.push({
       kind: "exit",

@@ -17,7 +17,7 @@
  */
 
 import type { TilePos } from "./grid";
-import type { Day1Map } from "./map";
+import { type Day1Map, tileAt } from "./map";
 
 /**
  * Trace the Bresenham line from `from` to `to` over the grid. Returns
@@ -75,11 +75,9 @@ export function hasLoS(from: TilePos, to: TilePos, map: Day1Map): boolean {
   const line = tilesAlongLine(from, to);
   if (line.length <= 2) return true; // adjacent or same-tile — no in-between
   for (let i = 1; i < line.length - 1; i++) {
-    const t = line[i];
-    if (t.col < 0 || t.col >= map.width || t.row < 0 || t.row >= map.height) {
-      return false; // off-map tiles count as blocking
-    }
-    if (map.tiles[t.row][t.col].kind === "wall") return false;
+    const tile = tileAt(map, line[i]);
+    // Off-map tiles count as blocking.
+    if (tile === null || tile.kind === "wall") return false;
   }
   return true;
 }

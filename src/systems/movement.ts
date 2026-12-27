@@ -35,9 +35,6 @@ export function apCostToReach(
   map: Day1Map,
   blocked: TilePos[] = [],
 ): number {
-  if (to.col < 0 || to.col >= map.width || to.row < 0 || to.row >= map.height) {
-    return Infinity;
-  }
   if (isBlocked(to, blocked)) {
     return Infinity;
   }

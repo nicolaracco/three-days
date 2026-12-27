@@ -8,6 +8,7 @@ import { expect, test } from "bun:test";
 import { type Consequence, carryOut, endTurn } from "../systems/consequences";
 import { type RunState, createRunState, moveCost } from "../systems/run-state";
 import type { TilePos } from "../world/grid";
+import { allTiles } from "../world/map";
 import { bfs } from "../world/pathfind";
 import {
   DEFAULT_CHOICE,
@@ -69,12 +70,10 @@ function nextTap(state: RunState, options: ReturnType<typeof playerOptions>) {
 function objectiveTile(state: RunState): TilePos {
   const commander = state.enemies.find((e) => e.isCommander);
   if (commander) return commander.position;
-  for (const [row, tiles] of state.map.tiles.entries()) {
-    const col = tiles.findIndex(
-      (t) => t.kind === "exit" && t.exitType === "stairwell",
-    );
-    if (col >= 0) return { col, row };
-  }
+  const stairwell = allTiles(state.map).find(
+    ({ tile }) => tile.kind === "exit" && tile.exitType === "stairwell",
+  );
+  if (stairwell) return stairwell.pos;
   throw new Error("no objective");
 }
 

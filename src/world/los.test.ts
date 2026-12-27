@@ -1,20 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { TilePos } from "./grid";
-import { type Day1Map, loadDay2Map } from "./map";
+import { loadDay2Map } from "./map";
+import { mapFromDrawing } from "./map-drawing";
 import { hasLoS, tilesAlongLine } from "./los";
 import { openTilePairs } from "./open-tile-pairs";
-
-const allFloor = (width: number, height: number): Day1Map => ({
-  width,
-  height,
-  start: { col: 0, row: 0 },
-  tiles: Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => ({ kind: "floor" }) as const),
-  ),
-  spawnSlots: [],
-  itemsOnMap: [],
-  coverTiles: [],
-});
 
 describe("tilesAlongLine", () => {
   test("collapses to a single tile when from === to", () => {
@@ -44,53 +33,42 @@ describe("tilesAlongLine", () => {
 });
 
 describe("hasLoS", () => {
+  const FLOOR = mapFromDrawing(`
+    .....
+    .....
+    .....
+    .....
+    .....
+  `);
+
   test("self-LoS is true (degenerate)", () => {
-    const map = allFloor(5, 5);
-    expect(hasLoS({ col: 2, row: 2 }, { col: 2, row: 2 }, map)).toBe(true);
+    expect(hasLoS({ col: 2, row: 2 }, { col: 2, row: 2 }, FLOOR)).toBe(true);
   });
 
   test("adjacent tiles have LoS regardless of walls (no in-between)", () => {
-    const map = allFloor(5, 5);
-    expect(hasLoS({ col: 1, row: 1 }, { col: 2, row: 1 }, map)).toBe(true);
+    const map = mapFromDrawing("##");
+    expect(hasLoS({ col: 0, row: 0 }, { col: 1, row: 0 }, map)).toBe(true);
   });
 
-  test("clear horizontal line over floor returns true", () => {
-    const map = allFloor(7, 3);
-    expect(hasLoS({ col: 0, row: 1 }, { col: 6, row: 1 }, map)).toBe(true);
+  test.each([
+    ["horizontal", { col: 0, row: 1 }, { col: 4, row: 1 }],
+    ["vertical", { col: 1, row: 0 }, { col: 1, row: 4 }],
+    ["diagonal", { col: 0, row: 0 }, { col: 4, row: 4 }],
+  ])("a clear %s line over floor returns true", (_, from, to) => {
+    expect(hasLoS(from, to, FLOOR)).toBe(true);
   });
 
-  test("clear vertical line over floor returns true", () => {
-    const map = allFloor(3, 7);
-    expect(hasLoS({ col: 1, row: 0 }, { col: 1, row: 6 }, map)).toBe(true);
+  test.each([
+    ["a wall on the line blocks LoS", "...#...", false],
+    ["a wall at the endpoint does NOT block LoS", "......#", true],
+    ["exit tiles are transparent (do not block)", "..S.F..", true],
+  ])("%s", (_, drawing, sees) => {
+    const map = mapFromDrawing(drawing);
+    expect(hasLoS({ col: 0, row: 0 }, { col: 6, row: 0 }, map)).toBe(sees);
   });
 
-  test("clear diagonal line over floor returns true", () => {
-    const map = allFloor(5, 5);
-    expect(hasLoS({ col: 0, row: 0 }, { col: 4, row: 4 }, map)).toBe(true);
-  });
-
-  test("a wall on the line blocks LoS", () => {
-    const map = allFloor(7, 3);
-    map.tiles[1][3] = { kind: "wall" };
-    expect(hasLoS({ col: 0, row: 1 }, { col: 6, row: 1 }, map)).toBe(false);
-  });
-
-  test("a wall at the endpoint does NOT block LoS (endpoints are excluded)", () => {
-    const map = allFloor(5, 3);
-    map.tiles[1][4] = { kind: "wall" };
-    // Shooter at (0,1) targeting (4,1): line cells in between are (1..3, 1)
-    // — all floor. Endpoint (4,1) is wall but we don't check it.
-    expect(hasLoS({ col: 0, row: 1 }, { col: 4, row: 1 }, map)).toBe(true);
-  });
-
-  test("exit tiles are transparent (do not block)", () => {
-    const map = allFloor(5, 3);
-    map.tiles[1][2] = {
-      kind: "exit",
-      exitType: "stairwell",
-      traitGate: null,
-    };
-    expect(hasLoS({ col: 0, row: 1 }, { col: 4, row: 1 }, map)).toBe(true);
+  test("positions off the map block LoS", () => {
+    expect(hasLoS({ col: 0, row: 0 }, { col: 7, row: 0 }, FLOOR)).toBe(false);
   });
 });
 

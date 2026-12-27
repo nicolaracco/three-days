@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { Rect, Size } from "./button-layout";
 import type { TilePos } from "../world/grid";
-import type { Day1Map, ExitType, Tile } from "../world/map";
+import { type Day1Map, type ExitType, allTiles } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import { exitCaptionRects } from "./map-view";
 import { generateMap } from "../procgen/procgen";
 import { createRng } from "../world/rng";
@@ -18,29 +19,21 @@ function mapWithExits(
   height: number,
   exits: Partial<Record<ExitType, TilePos>>,
 ): Day1Map {
-  const tiles: Tile[][] = Array.from({ length: height }, () =>
-    Array.from({ length: width }, (): Tile => ({ kind: "floor" })),
+  const rows = Array.from({ length: height }, () =>
+    Array.from({ length: width }, () => "."),
   );
-  for (const exitType of ["stairwell", "fire-escape"] as const) {
-    const pos = exits[exitType];
-    if (pos === undefined) continue;
-    tiles[pos.row][pos.col] = { kind: "exit", exitType, traitGate: null };
-  }
-  return {
-    width,
-    height,
-    start: { col: 0, row: 0 },
-    tiles,
-    spawnSlots: [],
-    itemsOnMap: [],
-    coverTiles: [],
-  };
+  const { stairwell, "fire-escape": fireEscape } = exits;
+  if (stairwell) rows[stairwell.row][stairwell.col] = "S";
+  if (fireEscape) rows[fireEscape.row][fireEscape.col] = "F";
+  return mapFromDrawing(rows.map((row) => row.join("")).join("\n"));
 }
 
 function exitRowOf(map: Day1Map, exitType: ExitType): number {
-  return map.tiles.findIndex((row) =>
-    row.some((tile) => tile.kind === "exit" && tile.exitType === exitType),
+  const exit = allTiles(map).find(
+    ({ tile }) => tile.kind === "exit" && tile.exitType === exitType,
   );
+  if (!exit) throw new Error(`no ${exitType} on the map`);
+  return exit.pos.row;
 }
 
 function overlaps(a: Rect, b: Rect): boolean {

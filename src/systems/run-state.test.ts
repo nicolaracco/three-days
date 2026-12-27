@@ -1,7 +1,8 @@
 import { test, expect, describe } from "bun:test";
 import balance from "../data/balance.json";
 import { type Enemy, loadDay1Enemies } from "../world/enemy";
-import { loadDay1Map } from "../world/map";
+import { loadDay1Map, tileAt } from "../world/map";
+import { mapFromDrawing } from "../world/map-drawing";
 import { generateMap } from "../procgen/procgen";
 import { createRng, nextRoll01 } from "../world/rng";
 import { commitAttack } from "./combat";
@@ -76,9 +77,7 @@ describe("createRunState (procgen runtime)", () => {
     for (let s = 1; s <= 20; s++) {
       const state = createRunState({ seed: s });
       const e = state.enemies[0];
-      expect(state.map.tiles[e.position.row][e.position.col].kind).toBe(
-        "floor",
-      );
+      expect(tileAt(state.map, e.position)?.kind).toBe("floor");
     }
   });
 });
@@ -691,29 +690,14 @@ describe("Entering a map (spec 0021)", () => {
 });
 
 describe("Traits — Athletic gate enforcement (spec 0013)", () => {
+  /** The fire escape is one tile east of the protagonist, with floor beyond. */
   function withGatedExitMap(traits: TraitId[]): RunState {
-    const base = createRunStateFromMap({
+    return createRunStateFromMap({
       seed: 1,
-      map: loadDay1Map(),
-      enemies: loadDay1Enemies(),
+      map: mapFromDrawing(".@F."),
+      enemies: [],
       traits,
     });
-    // Drop a fire-escape exit one tile east of the protagonist, in
-    // place of a floor tile, so commitMove can target it directly.
-    const tiles = base.map.tiles.map((row) => row.slice());
-    const target = {
-      col: base.protagonist.position.col + 1,
-      row: base.protagonist.position.row,
-    };
-    tiles[target.row][target.col] = {
-      kind: "exit",
-      exitType: "fire-escape",
-      traitGate: "athletic",
-    };
-    return {
-      ...base,
-      map: { ...base.map, tiles },
-    };
   }
 
   test("commitMove rejects with 'gated' when no Athletic and target is fire-escape", () => {
