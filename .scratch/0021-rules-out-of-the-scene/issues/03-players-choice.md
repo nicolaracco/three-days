@@ -1,6 +1,6 @@
 # 03: The player's choice, decided outside the scene
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Blocked by:** 01, and [ticket 18](../../as-built-audit/issues/18-move-interface-out-of-run-scene.md) of the as-built audit, which edits the same scene
 
 **What to build:** selecting, staging, confirming and cancelling work as today, but a module free of Phaser decides them, with tests. The scene passes on taps and still carries out actions as it does now.
