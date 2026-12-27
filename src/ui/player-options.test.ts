@@ -11,7 +11,7 @@ import {
 import { openTilePairs } from "../world/open-tile-pairs";
 import {
   type ActionId,
-  type PlayerView,
+  type PlayerChoice,
   type StagedAction,
   playerOptions,
 } from "./player-options";
@@ -30,7 +30,7 @@ import { type TraitId, loadTraits } from "../world/trait";
 const ABOVE: TilePos = { col: 5, row: 6 };
 const FAR: TilePos = { col: 5, row: 2 };
 
-const VIEW: PlayerView = {
+const VIEW: PlayerChoice = {
   selection: { kind: "protagonist" },
   staged: null,
   refusedAction: null,
@@ -409,7 +409,7 @@ describe("confirm", () => {
 });
 
 describe("objective", () => {
-  const objective = (state: RunState, view: Partial<PlayerView> = {}) =>
+  const objective = (state: RunState, view: Partial<PlayerChoice> = {}) =>
     playerOptions(state, { ...VIEW, ...view }).objective;
   const lobby = () => transitionToDay2(run(), "stairwell");
   const rooftop = (turn: number): RunState => ({
@@ -430,7 +430,7 @@ describe("objective", () => {
   });
 
   test("nothing the player selects, stages or taps changes it", () => {
-    const views: Partial<PlayerView>[] = [
+    const views: Partial<PlayerChoice>[] = [
       { selection: { kind: "enemy", id: "a" } },
       { selection: { kind: "tile", pos: ABOVE } },
       { staged: { kind: "move", pos: ABOVE } },
@@ -472,12 +472,12 @@ describe("objective", () => {
 });
 
 describe("detail line", () => {
-  const detail = (state: RunState, view: Partial<PlayerView> = {}) =>
+  const detail = (state: RunState, view: Partial<PlayerChoice> = {}) =>
     playerOptions(state, { ...VIEW, ...view }).detail;
-  const onTile = (pos: TilePos): Partial<PlayerView> => ({
+  const onTile = (pos: TilePos): Partial<PlayerChoice> => ({
     selection: { kind: "tile", pos },
   });
-  const onEnemy = (id: string): Partial<PlayerView> => ({
+  const onEnemy = (id: string): Partial<PlayerChoice> => ({
     selection: { kind: "enemy", id },
   });
   const exit = (

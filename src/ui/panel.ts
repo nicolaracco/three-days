@@ -8,6 +8,7 @@ import viewport from "../data/viewport.json";
 import { CARRIED_WEAPON_IDS, type CarriedWeaponId } from "../world/weapon";
 import { PANEL_Y, type Rect, actionAreaRects } from "./button-layout";
 import { pinToScreen } from "./pin-to-screen";
+import type { Tap } from "./player-choice";
 import {
   ACTION_IDS,
   type ActionId,
@@ -32,10 +33,10 @@ const ACTION_LABEL: Record<ActionId, string> = {
 const DIMMED_ALPHA = 0.45;
 
 /** Which button was tapped. */
-export type PanelButtonId =
-  | { kind: "weapon"; id: CarriedWeaponId }
-  | { kind: "action"; id: ActionId }
-  | { kind: "confirm" };
+export type PanelButtonId = Extract<
+  Tap,
+  { kind: "weapon" | "action" | "confirm" }
+>;
 
 export interface PanelContent extends Pick<
   PlayerOptions,
