@@ -155,7 +155,7 @@ Four parts, built in this order. Each leaves the game playable and can be its ow
 - The tests of the internal functions stay. Those of the deleted enemy-turn loop move to the first seam. Tests that expect a reload to be blocked while rounds remain change with the rule.
 - Before the scene switches over, a set of seeds is played with the old and the new code using the same choices, and the final states must match. The comparison is not kept.
 - Scene code has no automated tests (ADR-0009). Manual play-test, on desktop and iPhone Safari portrait:
-  - [ ] Fire twice, then stage a reload. The line says 2 rounds will be lost. Confirm: the pistol is full and one magazine is gone.
+  - [ ] Fire twice, then stage a reload. The line says 4 rounds will be lost, the ones still in the pistol. (Corrected 2026-12-27: this said 2.) Confirm: the pistol is full and one magazine is gone.
   - [ ] With a full pistol, tap Reload. The line says "Pistol is full".
   - [ ] Walk several tiles onto an item. The walk, the AP count and the pickup look as before.
   - [ ] Hit, miss and kill an enemy. The flash, the MISS label and the disappearance look as before.
