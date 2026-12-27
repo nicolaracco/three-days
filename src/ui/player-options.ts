@@ -13,6 +13,7 @@ import {
   attackApCost,
   attackResult,
 } from "../systems/combat";
+import type { Action } from "../systems/consequences";
 import type { HitChance } from "../systems/cover";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
@@ -48,11 +49,7 @@ export type Selection =
 export const ACTION_IDS = ["reload", "medkit", "flashbang"] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 
-/** An attack is always made with the weapon in hand. */
-export type StagedAction =
-  | { kind: "move"; pos: TilePos }
-  | { kind: "attack"; targetId: string }
-  | { kind: ActionId };
+export type StagedAction = Action;
 
 /** What the player has chosen so far. None of it is part of the run. */
 export interface PlayerChoice {

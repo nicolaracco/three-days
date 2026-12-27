@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { attackResult } from "../systems/combat";
+import { carryOut } from "../systems/consequences";
 import type { Enemy } from "../world/enemy";
 import type { TilePos } from "../world/grid";
 import {
@@ -19,10 +20,7 @@ import {
   type RunState,
   advanceTurn,
   createRunStateFromMap,
-  reloadPistol,
   transitionToDay2,
-  useFlashbang,
-  useMedkit,
 } from "../systems/run-state";
 import { type TraitId, loadTraits } from "../world/trait";
 
@@ -327,11 +325,6 @@ describe("actions", () => {
   });
 
   test("an action is available exactly when carrying it out succeeds", () => {
-    const carryOut = {
-      reload: reloadPistol,
-      medkit: useMedkit,
-      flashbang: useFlashbang,
-    };
     const seen = new Set<string>();
     for (const traits of [[], ["vigilant"]] satisfies TraitId[][]) {
       for (const count of [0, 1]) {
@@ -350,7 +343,7 @@ describe("actions", () => {
               });
               for (const { id, blocked } of playerOptions(state, VIEW)
                 .actions) {
-                const { ok } = carryOut[id](state);
+                const { ok } = carryOut(state, { kind: id });
                 expect(blocked === null).toBe(ok);
                 seen.add(`${id} ${ok}`);
               }

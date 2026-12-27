@@ -13,7 +13,8 @@
  * the HUD, panel and overlays, and taps come back here.
  *
  * Spec 0021: `tapResult` decides what a tap selects, stages or confirms. This
- * scene passes taps on and carries out what comes back.
+ * scene passes taps on. `carryOut` works out an action to the end, and this
+ * scene plays its consequences back (ADR-0013).
  *
  * Per ADR-0008: tile interaction goes through a single scene-level
  * `pointerdown` handler that calls `pixelToTile`. Tiles are dumb
@@ -21,7 +22,7 @@
  * their own ≥ 44×44 hit areas.
  *
  * Per ADR-0004: scene logic stays thin. State changes call into pure
- * reducers in `systems/run-state.ts`, `systems/combat.ts`, `systems/turn.ts`.
+ * reducers in `systems/`.
  */
 
 import Phaser from "phaser";
@@ -38,7 +39,7 @@ import {
 import { type Panel, createPanel } from "../ui/panel";
 import { hudContent, runEndText } from "../ui/status-text";
 import { COLOR, MIN_FONT_SIZE } from "../ui/style";
-import { commitAttack } from "../systems/combat";
+import { type Consequence, carryOut } from "../systems/consequences";
 import type { HitChance } from "../systems/cover";
 import {
   type GridConfig,
@@ -48,7 +49,6 @@ import {
   pixelToTile,
   tileToPixel,
 } from "../world/grid";
-import { pickupItemAt } from "../world/item";
 import { hasLoS } from "../world/los";
 import type { TraitId } from "../world/trait";
 import type { ExitTile, ExitType } from "../world/map";
@@ -71,15 +71,10 @@ import {
   type RunState,
   advanceTurn,
   checkRunEnd,
-  commitMove,
   createRunState,
   enemyTiles,
   moveCost,
   putWeaponInHand,
-  reloadPistol,
-  transitionToDay2,
-  useFlashbang,
-  useMedkit,
 } from "../systems/run-state";
 import { enemyAct } from "../systems/turn";
 import { getWeapon } from "../world/weapon";
@@ -184,9 +179,9 @@ export class RunScene extends Phaser.Scene {
   private runEndOverlay!: RunEndOverlay;
   /**
    * Spec 0011 — `init`-stage payload used to skip the procgen Day-1
-   * setup and adopt a pre-built `RunState` (the post-`transitionToDay2`
-   * state). The scene calls `this.scene.restart({ initialState })` to
-   * flip into Day 2; `create` reads this on the next tick.
+   * setup and adopt a pre-built `RunState` (already on Day 2). The scene
+   * calls `this.scene.restart({ initialState })` to flip into Day 2;
+   * `create` reads this on the next tick.
    */
   private initialState: RunState | null = null;
   /** Spec 0013 — trait payload from `TraitsScene` for a fresh Day-1 run. */
@@ -213,7 +208,7 @@ export class RunScene extends Phaser.Scene {
   /**
    * Spec 0011 — receive the transition payload before `create` runs.
    * Phaser calls `init(data)` on every (re)start; `data.initialState`
-   * carries the post-`transitionToDay2` state we want to adopt
+   * carries the Day 2 state we want to adopt
    * verbatim instead of running procgen for a fresh Day-1 run.
    *
    * Spec 0013 — `data.traits` is the trait payload from `TraitsScene`
@@ -236,6 +231,8 @@ export class RunScene extends Phaser.Scene {
       });
     this.initialState = null;
     this.initialTraits = null;
+    // An exit restarts the scene before its playback ends.
+    this.isAnimating = false;
 
     this.gridCfg = mapGrid(this.state.map);
 
@@ -679,7 +676,7 @@ export class RunScene extends Phaser.Scene {
       this.refreshMarks();
     }
     this.adoptChoice(choice);
-    if (request?.kind === "act") this.carryOut(request.action);
+    if (request?.kind === "act") this.act(request.action);
   }
 
   private adoptChoice(choice: PlayerChoice): void {
@@ -695,42 +692,110 @@ export class RunScene extends Phaser.Scene {
     this.transientPanelHintTimer = null;
   }
 
-  private carryOut(action: StagedAction): void {
-    switch (action.kind) {
-      case "move":
-        this.commitStagedMove(action);
-        break;
+  // ----- Actions and their playback (ADR-0013) -----
+
+  private act(action: StagedAction): void {
+    const result = carryOut(this.state, action);
+    if (!result.ok) return;
+    const { consequences } = result;
+    // Until the last one has played, a tap would act on an unseen state.
+    this.isAnimating = true;
+    this.adoptChoice(
+      choiceAfterAction(consequences[0].state, this.choice, action),
+    );
+    this.play(consequences);
+  }
+
+  /** Show the consequences in order, each with the state right after it. */
+  private play(consequences: Consequence[]): void {
+    const [next, ...rest] = consequences;
+    if (!next) {
+      this.isAnimating = false;
+      this.refreshAll();
+      return;
+    }
+    if (next.kind === "exit") {
+      // Phaser tears down every game object, so Day 2 starts clean.
+      this.refreshAll();
+      this.scene.restart({ initialState: next.state });
+      return;
+    }
+    const before = this.state;
+    this.state = next.state;
+    const duration = this.show(next, before);
+    if (duration === 0) this.play(rest);
+    else this.time.delayedCall(duration, () => this.play(rest));
+  }
+
+  /**
+   * Draw one consequence and return how long it stays on screen (ms). What
+   * takes no time is drawn by the refresh that ends the playback.
+   */
+  private show(consequence: Consequence, before: RunState): number {
+    switch (consequence.kind) {
+      case "step":
+        return this.showStep(consequence);
       case "attack":
-        this.commitStagedAttack(action);
-        break;
-      case "reload":
-        this.applyAction(action, reloadPistol(this.state));
-        break;
-      case "medkit":
-        this.applyAction(action, useMedkit(this.state));
-        break;
+        return this.showAttack(consequence, before);
       case "flashbang":
-        this.commitUseFlashbang(action);
-        break;
+        if (consequence.stunned === 0) {
+          this.showTransientPanelHint("No enemies in range");
+        }
+        return 0;
+      case "run-end":
+        this.runEndOverlay.show(runEndText(consequence.state));
+        return 0;
+      default:
+        return 0;
     }
   }
 
-  /** Adopt the result of a reload or item, and drop the stage either way. */
-  private applyAction(
-    action: StagedAction,
-    result: { ok: true; state: RunState } | { ok: false },
-  ): void {
-    if (result.ok) this.state = result.state;
-    this.choice = choiceAfterAction(this.state, this.choice, action);
-    this.refreshAll();
+  private showStep({ to }: Extract<Consequence, { kind: "step" }>): number {
+    this.targetingLayer.removeAll(true);
+    const px = tileToPixel(to, this.gridCfg);
+    this.protagonistSprite.setPosition(
+      px.x + TILE_SIZE / 2,
+      px.y + TILE_SIZE / 2,
+    );
+    this.refreshMarks();
+    this.refreshHUD();
+    this.refreshHpBars();
+    this.refreshPanel();
+    return MOVE_STEP_DELAY_MS;
   }
 
-  private commitUseFlashbang(action: StagedAction): void {
-    const result = useFlashbang(this.state);
-    if (result.ok && result.stunned === 0) {
-      this.showTransientPanelHint("No enemies in range");
+  /**
+   * Enemy sprites are refreshed only once the flash ends: doing it earlier
+   * would reset the flash and despawn a killed enemy before the hit is seen.
+   */
+  private showAttack(
+    attack: Extract<Consequence, { kind: "attack" }>,
+    before: RunState,
+  ): number {
+    const { targetId, weaponId, hit, killed } = attack;
+    const target = before.enemies.find((e) => e.id === targetId);
+    const targetSprite = this.enemySprites.get(targetId);
+    if (target) {
+      // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
+      if ((getWeapon(weaponId)?.range ?? 1) > 1) {
+        this.drawShotAnimationFrom(
+          before.protagonist.position,
+          target.position,
+        );
+      }
+      if (!hit) {
+        this.drawMissFloater(target.position);
+      } else if (targetSprite) {
+        // Spec 0010: a stunned-and-hit alien must restore to grey, not red.
+        this.flashSprite(targetSprite, this.enemyFillColor(target));
+      }
     }
-    this.applyAction(action, result);
+    if (killed) this.emptyEnemyHpBar(targetId);
+    this.refreshMarks();
+    this.refreshHpBars();
+    this.refreshHUD();
+    this.refreshPanel();
+    return FLASH_MS;
   }
 
   /**
@@ -751,118 +816,10 @@ export class RunScene extends Phaser.Scene {
     this.refreshPanel();
   }
 
-  // ----- Player move -----
-
-  private commitStagedMove(
-    action: Extract<StagedAction, { kind: "move" }>,
-  ): void {
-    const result = commitMove(this.state, action.pos);
-    if (!result.ok) return;
-    this.adoptChoice(choiceAfterAction(result.state, this.choice, action));
-    this.startPlayerMoveAnimation(result.path, result.state);
-  }
-
-  private startPlayerMoveAnimation(
-    path: TilePos[],
-    finalState: RunState,
-  ): void {
-    if (path.length < 2) {
-      this.state = finalState;
-      this.afterPlayerMove();
-      return;
-    }
-    this.isAnimating = true;
-    this.targetingLayer.removeAll(true);
-    this.refreshMarks();
-    this.refreshPanel();
-    this.advancePlayerStep(path, finalState, 1);
-  }
-
-  private advancePlayerStep(
-    path: TilePos[],
-    finalState: RunState,
-    index: number,
-  ): void {
-    if (index >= path.length) {
-      this.state = finalState;
-      this.isAnimating = false;
-      this.afterPlayerMove();
-      return;
-    }
-    const totalCost = path.length - 1;
-    this.state = {
-      ...finalState,
-      protagonist: {
-        ...finalState.protagonist,
-        position: path[index],
-        currentAP: finalState.protagonist.currentAP + (totalCost - index),
-      },
-    };
-    const px = tileToPixel(path[index], this.gridCfg);
-    this.protagonistSprite.setPosition(
-      px.x + TILE_SIZE / 2,
-      px.y + TILE_SIZE / 2,
-    );
-    this.refreshHUD();
-    this.refreshHpBars();
-    this.refreshPanel();
-    this.time.delayedCall(MOVE_STEP_DELAY_MS, () =>
-      this.advancePlayerStep(path, finalState, index + 1),
-    );
-  }
-
-  private afterPlayerMove(): void {
-    // Spec 0010: pick up any item at the protagonist's destination tile
-    // before refreshing or running the exit check, so a single move can
-    // collect an item *and* end the run on a connector tile if those
-    // happen to coincide.
-    const pickup = pickupItemAt(this.state, this.state.protagonist.position);
-    this.state = pickup.state;
-
-    const px = tileToPixel(this.state.protagonist.position, this.gridCfg);
-    this.protagonistSprite.setPosition(
-      px.x + TILE_SIZE / 2,
-      px.y + TILE_SIZE / 2,
-    );
-    this.refreshAll();
-    // Spec 0011: stepping onto a Day-1 exit fires the day chain — the
-    // scene restarts with the post-`transitionToDay2` state. On Day 2
-    // there are no exit tiles (per GDD §9.3), so this branch is dead
-    // code there; the runEnd check below covers Day-2 win/loss.
-    const { col, row } = this.state.protagonist.position;
-    const tile = this.state.map.tiles[row]?.[col];
-    if (
-      tile &&
-      tile.kind === "exit" &&
-      this.state.currentDay === 1 &&
-      this.state.runEnd === null
-    ) {
-      this.handleExitWalkOnto(tile);
-      return;
-    }
-    // Spec 0011: any state mutation that could change a win/loss bit
-    // funnels through `checkAndApplyRunEnd` so the run-end overlay shows
-    // within one frame of the trigger.
-    this.checkAndApplyRunEnd();
-  }
-
-  // ----- Day chain (spec 0011) -----
-
-  /**
-   * Walked onto a Day-1 exit. Compute the post-transition state and
-   * restart the scene with it as the init payload — Phaser tears down
-   * every world game object on restart, so the next `create` boots a
-   * fresh Day-2 scene with no leftover sprites or layers.
-   */
-  private handleExitWalkOnto(tile: ExitTile): void {
-    const nextState = transitionToDay2(this.state, tile.exitType);
-    this.scene.restart({ initialState: nextState });
-  }
-
   /**
    * Idempotent helper around `checkRunEnd`: if the win/loss check fires
    * on the latest state, surface the run-end overlay. Safe to call from
-   * any post-mutation point in the scene.
+   * any post-mutation point in the enemy turn.
    */
   private checkAndApplyRunEnd(): void {
     const next = checkRunEnd(this.state);
@@ -875,58 +832,7 @@ export class RunScene extends Phaser.Scene {
     this.refreshAll();
   }
 
-  // ----- Player attack -----
-
-  private commitStagedAttack(
-    action: Extract<StagedAction, { kind: "attack" }>,
-  ): void {
-    const { targetId } = action;
-    const targetBefore = this.state.enemies.find((e) => e.id === targetId);
-    const weaponId = this.state.protagonist.weaponInHand;
-    const result = commitAttack(this.state, {
-      attackerSide: "player",
-      weaponId,
-      targetId,
-    });
-    if (!result.ok || !targetBefore) return;
-    this.state = result.state;
-    this.isAnimating = true;
-    this.adoptChoice(choiceAfterAction(this.state, this.choice, action));
-    // A shot always draws its line, hit or miss, like enemy shots (spec 0012).
-    if ((getWeapon(weaponId)?.range ?? 1) > 1) {
-      this.drawShotAnimationFrom(
-        this.state.protagonist.position,
-        targetBefore.position,
-      );
-    }
-    const targetSprite = this.enemySprites.get(targetId);
-    if (!result.hit) {
-      this.drawMissFloater(targetBefore.position);
-    } else if (targetSprite) {
-      // Spec 0010: a stunned-and-hit alien must restore to grey, not red.
-      this.flashSprite(targetSprite, this.enemyFillColor(targetBefore));
-    }
-    this.finishPlayerAttack(targetId, result.killed);
-  }
-
-  /**
-   * End of a player attack. Enemy sprites are refreshed only once the
-   * flash ends: doing it earlier would reset the flash and
-   * despawn a killed enemy before the hit is seen.
-   */
-  private finishPlayerAttack(targetId: string, killed: boolean): void {
-    if (killed) this.emptyEnemyHpBar(targetId);
-    this.refreshMarks();
-    this.refreshHpBars();
-    this.refreshHUD();
-    this.time.delayedCall(FLASH_MS, () => {
-      this.isAnimating = false;
-      this.refreshAll();
-      // Spec 0011: lobby commander death = win. The check is idempotent
-      // so it's safe even if the killed enemy wasn't the commander.
-      this.checkAndApplyRunEnd();
-    });
-  }
+  // ----- Attack effects -----
 
   /**
    * Spec 0015 — like `drawShotAnimation` (spec 0012) but the source
